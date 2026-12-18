@@ -1,66 +1,87 @@
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
+import { toNodeHandler } from "better-auth/node";
+import { createAuthEndpoint, sessionMiddleware } from "better-auth/api";
 import mongoose from "mongoose";
+import jwt from "jsonwebtoken";
 import { z } from "zod";
 
-// Blood groups — assignment §3.1 (same list used by Mongoose schema + zod validators).
-const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
-
-// Explicit origin whitelist: production CLIENT_URL + local frontend (SECURITY.md).
-const allowedOrigins = [process.env.CLIENT_URL, "http://localhost:3000"].filter(Boolean);
-
-let authInstance = null;
+const bloodGroups = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
 /**
- * Better Auth instance (sessions, passwords, registration).
- * Created lazily on the first request — the MongoDB connection must be open first,
- * because the adapter needs the live native `Db` handle from Mongoose.
- * `server.js` calls this once at boot to fail fast on bad config.
+ * POST /api/auth/jwt
+ *
+ * Better Auth 1.7.x's built-in `jwt()` plugin only issues asymmetric tokens
+ * (EdDSA/RS256/ES256) — it cannot produce the HS256 token signed with
+ * BETTER_AUTH_SECRET that the approved docs require. This plugin keeps the
+ * documented contract (path, algorithm, secret, 1h TTL, `{ sub }` payload)
+ * while Better Auth still owns passwords, sessions and cookies.
+ *
+ * See docs/OPEN_QUESTIONS.md ("JWT issuance deviation").
+ */
+const apiJwtPlugin = () => ({
+  id: "api-jwt",
+  endpoints: {
+    getToken: createAuthEndpoint(
+      "/jwt",
+      { method: "POST", requireHeaders: true, use: [sessionMiddleware] },
+      async (ctx) => {
+        const { user } = ctx.context.session;
+        const token = jwt.sign(
+          { sub: user.id },
+          process.env.BETTER_AUTH_SECRET,
+          { algorithm: "HS256", expiresIn: "1h" }
+        );
+        return ctx.json({
+          success: true,
+          message: "Token issued successfully",
+          data: { token },
+        });
+      }
+    ),
+  },
+});
+
+let authInstance;
+
+/**
+ * Built on first request instead of at import time: `app.js` is evaluated
+ * before `server.js` calls connectDB(), so the Mongoose client does not
+ * exist yet when the module loads.
  */
 export function getAuth() {
   if (authInstance) return authInstance;
 
-  if (!mongoose.connection.db) {
-    throw new Error("MongoDB is not connected — connectDB() must run before auth requests.");
-  }
+  const client = mongoose.connection.getClient();
+  if (!client) throw new Error("MongoDB is not connected yet");
 
   authInstance = betterAuth({
-    // baseURL: process.env.BETTER_AUTH_URL and secret: process.env.BETTER_AUTH_SECRET
-    // are read natively by Better Auth from the environment (official setup).
-    // One secret signs both the session system and our API JWT (single-secret model).
-    database: mongodbAdapter(mongoose.connection.db),
-    trustedOrigins: allowedOrigins,
-
-    emailAndPassword: {
-      enabled: true,
-      minPasswordLength: 8, // assignment: "Minimum 8 characters"
-      // Email verification + password reset intentionally disabled (assignment §3.1).
+    database: mongodbAdapter(client.db(), { client }),
+    trustedOrigins: [process.env.CLIENT_URL].filter(Boolean),
+    emailAndPassword: { enabled: true, requireEmailVerification: false },
+    user: {
+      additionalFields: {
+        bloodGroup: {
+          type: "string",
+          required: true,
+          validator: { input: z.enum(bloodGroups) },
+        },
+        district: {
+          type: "string",
+          required: true,
+          validator: { input: z.string().min(1).max(100) },
+        },
+        upazila: {
+          type: "string",
+          required: true,
+          validator: { input: z.string().min(1).max(100) },
+        },
+        // Server-set only: a sign-up body carrying either is rejected (400),
+        // and the real values are injected by the hook below.
+        role: { type: "string", required: false, input: false },
+        status: { type: "string", required: false, input: false },
+      },
     },
-
-    // Profile fields on the shared `user` collection (DATABASE_SCHEMA.md).
-    additionalFields: {
-      bloodGroup: {
-        type: "string",
-        required: true,
-        validator: { input: z.enum(BLOOD_GROUPS) },
-      },
-      district: {
-        type: "string",
-        required: true,
-        validator: { input: z.string().min(1).max(100) },
-      },
-      upazila: {
-        type: "string",
-        required: true,
-        validator: { input: z.string().min(1).max(100) },
-      },
-      // Server-set only: never accepted from any request body.
-      role: { type: "string", required: false, input: false },
-      status: { type: "string", required: false, input: false },
-    },
-
-    // Defaults are injected here (not in the Mongoose schema): the adapter inserts
-    // documents with the native driver, so Mongoose defaults never run.
     databaseHooks: {
       user: {
         create: {
@@ -70,13 +91,16 @@ export function getAuth() {
         },
       },
     },
-
-    // Production frontend (Vercel) and backend (Render) are cross-site:
-    // session cookie must be SameSite=None; Secure (AUTHENTICATION_FLOW.md).
-    ...(process.env.NODE_ENV === "production"
-      ? { advanced: { defaultCookieAttributes: { sameSite: "none", secure: true } } }
-      : {}),
+    plugins: [apiJwtPlugin()],
   });
 
   return authInstance;
+}
+
+let nodeHandler;
+
+/** Mounted at `/api/auth/{*any}` in app.js, before express.json(). */
+export function authHandler(req, res) {
+  nodeHandler ??= toNodeHandler(getAuth());
+  return nodeHandler(req, res);
 }

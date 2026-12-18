@@ -26,7 +26,7 @@ Pagination query (where noted): `?page=1&limit=10&status=<filter>` → `data: { 
 | POST | `/api/auth/sign-in/email` | public | Login. Body: `email, password`. Starts session cookie. Rate limited. |
 | POST | `/api/auth/sign-out` | session | Logout, clears session. |
 | GET | `/api/auth/get-session` | session | Current session for `authClient` (drives private-route persistence on reload). |
-| POST | `/api/auth/jwt` | session | Our route (`issueJwtController`): exchanges the session cookie for the Bearer token used on `/api/v1` protected APIs. Response `{ success, message, data: { token } }` (HS256, TTL 1h, payload `sub` only). |
+| POST | `/api/auth/jwt` | session | Better Auth plugin endpoint (`apiJwtPlugin`): exchanges the session cookie for the Bearer token used on `/api/v1` protected APIs. Response `{ success, message, data: { token } }` (HS256, TTL 1h, payload `sub` only). |
 
 Email verification and password-reset endpoints are intentionally **not enabled** (assignment rule).
 

@@ -8,7 +8,7 @@ Stack: **Better Auth + MongoDB Adapter** (sessions, passwords) + **JWT (HS256)**
 |---|---|
 | Better Auth (`src/config/better-auth.js`) | Registration, login, logout, session cookies, password hashing (scrypt) |
 | MongoDB Adapter | Stores `user`, `session`, `account`, `verification` collections in the **same database** Mongoose uses |
-| Token route `POST /api/auth/jwt` (`auth.controller.js`) | Exchanges the session cookie for the short-lived HS256 JWT signed with `BETTER_AUTH_SECRET` |
+| Token endpoint `POST /api/auth/jwt` (Better Auth plugin in `src/config/better-auth.js`) | Exchanges the session cookie for the short-lived HS256 JWT signed with `BETTER_AUTH_SECRET` |
 | Express `authenticate` middleware | Verifies the JWT, loads the user from DB, attaches `req.user` |
 | Express `authorize(...roles)` middleware | Role gate |
 
@@ -34,7 +34,7 @@ Stack: **Better Auth + MongoDB Adapter** (sessions, passwords) + **JWT (HS256)**
 ## JWT issuance (how the frontend gets the token)
 
 - After sign-in the frontend calls **`POST /api/auth/jwt`** (session-cookie authenticated) → `{ success, message, data: { token } }`.
-- The route is ours (`issueJwtController`), not the Better Auth `jwt()` plugin: current Better Auth versions issue JWKS-based asymmetric tokens (adds a `jwks` collection, 15-min default), which would break the approved single-secret HS256 model. Issuing it ourselves keeps the documented path, payload, and secret exactly as approved.
+- The endpoint is ours — a small Better Auth plugin endpoint (`apiJwtPlugin` in `src/config/better-auth.js`), not the Better Auth `jwt()` plugin: current Better Auth versions issue JWKS-based asymmetric tokens (adds a `jwks` collection, 15-min default), which would break the approved single-secret HS256 model. Issuing it ourselves keeps the documented path, payload, and secret exactly as approved (recorded in OPEN_QUESTIONS.md).
 - Token: `{ sub: "<user id>", iat, exp }`, **HS256, secret = `BETTER_AUTH_SECRET`, TTL 1 hour**.
 - The frontend stores it in memory (module variable) and attaches `Authorization: Bearer <token>` to every `/api/v1` protected call; on 401 it re-fetches the token once and retries.
 - The token contains **only the user id** — no role, no status, nothing the client could abuse.

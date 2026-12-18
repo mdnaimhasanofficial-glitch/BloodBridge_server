@@ -1,23 +1,25 @@
 import { User } from "./auth.model.js";
 
 /**
- * Current user's profile for GET /api/v1/auth/me.
- * Values always come from the database — never from the client.
+ * Fetch the profile of the currently authenticated user.
+ * Only returns the fields that are safe to send to the client.
+ *
+ * @param {string} userId - id of the authenticated user (from JWT)
+ * @returns {Promise<object>} profile fields
+ * @throws {Error} 404 if the user no longer exists
  */
-export const getUserById = async (id) => {
-  const user = await User.findById(id).select("-__v").lean();
+export const getMe = async (userId) => {
+  const user = await User.findById(userId)
+    .select("name email image bloodGroup district upazila role status")
+    .lean();
 
-  if (!user) return null;
+  if (!user) {
+    const err = new Error("User not found");
+    err.statusCode = 404;
+    throw err;
+  }
 
-  return {
-    id: user._id,
-    name: user.name,
-    email: user.email,
-    image: user.image,
-    bloodGroup: user.bloodGroup,
-    district: user.district,
-    upazila: user.upazila,
-    role: user.role,
-    status: user.status,
-  };
+  // `id` (not `_id`) to match Better Auth's field naming used everywhere else.
+  const { _id, ...rest } = user;
+  return { id: _id.toString(), ...rest };
 };

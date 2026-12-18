@@ -1,10 +1,9 @@
 import express from "express";
 import cors from "cors";
 import { rateLimit } from "express-rate-limit";
-import { toNodeHandler } from "better-auth/node";
 
-import { getAuth } from "./src/config/better-auth.js";
-import authRoutes, { authApiRoutes } from "./src/modules/auth/auth.routes.js";
+import { authHandler } from "./src/config/better-auth.js";
+import authRoutes from "./src/modules/auth/auth.routes.js";
 import { errorHandler, notFound } from "./src/middleware/error.middleware.js";
 
 const app = express();
@@ -35,18 +34,13 @@ const authLimiter = rateLimit({
 app.post("/api/auth/sign-up/email", authLimiter);
 app.post("/api/auth/sign-in/email", authLimiter);
 
-// Our token exchange: Better Auth session cookie → HS256 API token (1h).
-// Registered BEFORE the catch-all so /api/auth/jwt is handled by us, not Better Auth.
-app.use("/api/auth", authApiRoutes);
+// Our token exchange (POST /api/auth/jwt) is a Better Auth plugin endpoint,
+// so it is served by the same handler below — no separate router.
 
-// Better Auth owns everything under /api/auth.
+// Better Auth owns everything under /api/auth (sign-up, sign-in, session, jwt).
 // Mounted BEFORE express.json() so it can read the raw body itself
 // (official Better Auth + Express 5 guide; Express 5 wildcard = /*splat syntax).
-let betterAuthHandler = null;
-app.all("/api/auth/{*any}", (req, res) => {
-  betterAuthHandler ??= toNodeHandler(getAuth());
-  return betterAuthHandler(req, res);
-});
+app.all("/api/auth/{*any}", (req, res) => authHandler(req, res));
 
 // Body parsing for our own /api/v1 routes only — always after the Better Auth handler.
 app.use(express.json());
