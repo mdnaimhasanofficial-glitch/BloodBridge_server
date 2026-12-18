@@ -11,10 +11,10 @@ Progressive commits after meaningful milestones. No squashing, no fake commits, 
 | 5 | `docs: add API contracts, auth flow, role matrix, and business logic` | Phase 2 API/business docs | ✅ done |
 | 6 | `docs: add Assignment 10 original requirements as primary source` | Source-of-truth archive | ✅ done |
 | 7 | `docs: add security, Stripe payment, error, validation, and env var documentation` | Phase 2 security/payment docs | ✅ done |
-| 8 | `docs: add testing, deployment, and implementation plans` | Phase 2 planning docs | ⏳ this batch |
-| 9 | `docs: add root README and AGENTS guide` | Repo-level docs | ⏳ this batch |
+| 8 | `docs: add testing, deployment, and implementation plans` | Phase 2 planning docs | ✅ done (`92a9cbb`) |
+| 9 | `docs: add root README and AGENTS guide` | Repo-level docs | ✅ done (`813a1c5`) |
 | 10 | `chore: replace custom auth with Better Auth + MongoDB adapter` | Phase 3: foundation (Better Auth instance, DB wiring, remove bcrypt/custom session) | ✅ done |
-| 11 | `feat(auth): add JWT issuance, verification, and /me endpoint` | Phase 3: `authenticate` + error middleware + `POST /api/auth/jwt` + `GET /api/v1/auth/me` (`authorize` moves to row 12, users module) | ⏳ this batch |
+| 11 | `feat(auth): add JWT issuance, verification, and /me endpoint` | Phase 3: `authenticate` + error middleware + `POST /api/auth/jwt` + `GET /api/v1/auth/me` (`authorize` moves to row 12, users module) | ✅ done (split into 2 genuine commits: `26a10ba` + `81ebf53` — milestone needed the plugin endpoint and middleware split) |
 | 12 | `feat(users): add profile, donor search, and admin user management APIs` | Phase 4 module | planned |
 | 13 | `feat(donations): add donation request APIs with atomic accept` | Phase 4 module | planned |
 | 14 | `feat(funding): add Stripe checkout session and webhook handling` | Phase 4 module | planned |
