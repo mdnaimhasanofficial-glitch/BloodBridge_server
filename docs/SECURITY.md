@@ -1,0 +1,72 @@
+# Security
+
+## Authentication & authorization
+
+- **Better Auth** owns passwords (scrypt hashing) and sessions (httpOnly cookie). No second password/session system exists.
+- **JWT (HS256, `BETTER_AUTH_SECRET`)** protects custom APIs. The token carries only `sub` (user id) — no role, no status. See [AUTHENTICATION_FLOW.md](./AUTHENTICATION_FLOW.md).
+- On every protected request the backend loads the user from MongoDB: **role and status always come from the database**, never from the token or the frontend.
+- `authorize(...roles)` gates role-restricted endpoints; ownership (`requesterId`, `donorId`, `userId`) is compared against `req.user.id` server-side.
+- **Blocked users → 403** on protected write APIs (checked inside `authenticate`).
+- Public registration cannot assign `role`/`status` (`input: false` + `databaseHooks` defaults). No API creates an admin (assignment: admin made via database edit).
+- Email verification and password reset are intentionally disabled per assignment — documented as a known trade-off.
+
+## Input validation
+
+- All body inputs validated with **zod** schemas via a single `validate` middleware before controllers run ([VALIDATION.md](./VALIDATION.md)).
+- Enum fields (blood group, status, role, donation status) are validated against fixed lists — no arbitrary strings reach MongoDB.
+- Query params (`page`, `limit`, `status`) are coerced and bounded (limit max 50).
+
+## Rate limiting
+
+`express-rate-limit` (memory store) applied to:
+
+| Target | Limit |
+|---|---|
+| `/api/auth/*` (sign-up/sign-in) | 10 requests / 15 min per IP |
+| `POST /api/v1/funding/create-session` | 10 / 15 min |
+| `POST /api/v1/chatbot` | 20 / 15 min |
+| `POST /api/v1/contact` | 5 / 15 min |
+
+## CORS
+
+- `cors({ origin: [CLIENT_URL], credentials: true })` — explicit whitelist, **no wildcard** in production (wildcard + credentials is rejected by browsers anyway).
+- Better Auth `trustedOrigins` includes `CLIENT_URL` so cross-origin cookies work.
+- Local development may allow `http://localhost:3000` explicitly.
+
+## Environment secrets
+
+- `.env` is gitignored (verified) and never committed; docs contain placeholders only.
+- Server secrets: `MONGO_URI`, `BETTER_AUTH_SECRET`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, AI provider key.
+- Frontend only receives `NEXT_PUBLIC_*` public values (API URL, Stripe publishable key, ImageBB key).
+
+## MongoDB security
+
+- Connection string carries credentials via `MONGO_URI` env var; no hardcoded URIs.
+- Production: network access restricted (Atlas IP allowlist / private networking), least-privilege DB user.
+- Sensitive fields (`password` hash in `account`) are never selected or returned by any endpoint.
+
+## Payment webhook security
+
+- Webhook mounted with raw body and verified via `stripe.webhooks.constructEvent` against `STRIPE_WEBHOOK_SECRET`.
+- Fund status changes happen **only** server-side (webhook or server-side session retrieval). Success redirects are never trusted ([PAYMENT_STRIPE.md](./PAYMENT_STRIPE.md)).
+- Stripe secret key never reaches the frontend.
+
+## Public data exposure
+
+- Public endpoints return minimal fields: public donation requests expose recipient/location/date only (no requester contact beyond what the details page intentionally shows to logged-in users); donor search **excludes emails**; user listings are admin-only.
+- API responses never include: password hashes, session records, JWT secrets, `stripeSessionId`, internal notes.
+- Error messages are generic for 500s; stack traces are logged server-side only.
+
+## Ownership validation
+
+Every mutating endpoint re-derives the actor from the verified token and the target from the database:
+
+- edit/delete request → `requesterId === req.user.id` or admin
+- accept → not the requester, request still `pending` (atomic guard)
+- status update → assigned donor / admin / volunteer
+- profile update → only `req.user.id`'s own document, and only whitelisted fields (never `role`/`status`/`email`)
+
+## Blocked account restrictions
+
+- Blocked users: 403 on create/edit/delete/accept/status/funding/profile writes; cannot obtain usable authorization for those actions.
+- Login behavior: Better Auth may authenticate, but no protected API succeeds; frontend disables the dashboard after `/auth/me` reports `blocked`.
