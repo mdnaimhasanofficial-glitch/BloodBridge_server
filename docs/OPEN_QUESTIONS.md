@@ -18,6 +18,7 @@ Unresolved decisions and conflicts. **Nothing here is treated as approved.**
 - **Source B (§4.3):** "Only these two functions are allowed for volunteers [view all requests, update status]. Volunteers are restricted to do all other actions in All Blood Donation Request management."
 - **Impact:** whether `POST/PATCH/DELETE /donations` are available to volunteers.
 - **Proposed resolution (scoped, no contradiction):** §4.3's restriction applies to the **All Blood Donation Request page** (view + status only → backend denies volunteer editing/deleting *others'* requests via ownership checks); §2.1 allows volunteers to create and manage **their own** requests. This satisfies both statements. Current ROLE_PERMISSION_MATRIX reflects this.
+- **Design evidence (Stitch export):** the volunteer screens (dashboard sidebar: *Dashboard Home, All Donation Requests* only; requests table: *Update Status + Details* columns only, no create/edit/delete anywhere) **favor the §4.3-restricted reading**. Recorded per conflict rules — not applied until approved.
 - **Status:** proposed — confirm before Phase 4.
 
 ### Q3 — Chatbot AI provider

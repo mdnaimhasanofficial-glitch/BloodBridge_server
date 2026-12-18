@@ -26,6 +26,14 @@ Backend documentation for the BloodBridge Blood Donation Application (Programmin
 | [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) | Ordered build steps with dependencies |
 | [OPEN_QUESTIONS.md](./OPEN_QUESTIONS.md) | Unresolved decisions, conflicts, blockers |
 
+## Source documents (verbatim / primary references)
+
+| Document | Purpose |
+|---|---|
+| [source/ASSIGNMENT_10.md](./source/ASSIGNMENT_10.md) | Assignment 10 original requirements — primary source of truth |
+| [source/STITCH_FIGMA_DESIGN_REFERENCE.md](./source/STITCH_FIGMA_DESIGN_REFERENCE.md) | Design handoff: 17 screens, coverage matrix, gaps (from Stitch export) |
+| [source/STITCH_DESIGN_SYSTEM.md](./source/STITCH_DESIGN_SYSTEM.md) | Canonical design tokens (colors, type, spacing, shapes, motion) |
+
 ## Canonical conventions (used by every document)
 
 - **API base:** `/api/v1` (custom endpoints), `/api/auth` (Better Auth handler)
