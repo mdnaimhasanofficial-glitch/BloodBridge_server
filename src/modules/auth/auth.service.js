@@ -20,6 +20,9 @@ export const getMe = async (userId) => {
   }
 
   // `id` (not `_id`) to match Better Auth's field naming used everywhere else.
+  // `image` defaulted first: Better Auth writes the user document natively, so
+  // the Mongoose schema default never runs and the key may be absent entirely —
+  // the API contract (API_ENDPOINTS.md) promises the field on every response.
   const { _id, ...rest } = user;
-  return { id: _id.toString(), ...rest };
+  return { id: _id.toString(), image: null, ...rest };
 };

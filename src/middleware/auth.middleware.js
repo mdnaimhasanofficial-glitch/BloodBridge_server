@@ -1,4 +1,5 @@
 import jwt from "jsonwebtoken";
+import mongoose from "mongoose";
 
 import { User } from "../modules/auth/auth.model.js";
 
@@ -34,6 +35,12 @@ const createAuthenticate =
           algorithms: ["HS256"],
         });
       } catch {
+        throw createError("Unauthorized", 401);
+      }
+
+      // A malformed `sub` would make findById throw a CastError (→ 500);
+      // an unusable subject is exactly "unknown user in token" → 401.
+      if (!mongoose.isValidObjectId(decoded.sub)) {
         throw createError("Unauthorized", 401);
       }
 
