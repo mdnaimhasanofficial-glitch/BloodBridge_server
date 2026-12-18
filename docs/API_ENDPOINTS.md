@@ -1,0 +1,110 @@
+# API Endpoints
+
+Base URL: `/api/v1` (custom) · `/api/auth` (Better Auth handler).
+Conventions: [API_RESPONSE_FORMAT.md](./API_RESPONSE_FORMAT.md) · Auth: [AUTHENTICATION_FLOW.md](./AUTHENTICATION_FLOW.md) · Roles: [ROLE_PERMISSION_MATRIX.md](./ROLE_PERMISSION_MATRIX.md) · Validation: [VALIDATION.md](./VALIDATION.md)
+
+Legend — **Auth**: `public` | `user` (any authenticated **active** user) | `admin` | `admin/volunteer`.
+
+Pagination query (where noted): `?page=1&limit=10&status=<filter>` → `data: { items, meta: { page, limit, total, totalPages } }`.
+
+---
+
+## Health
+
+| Method | URL | Auth | Purpose |
+|---|---|---|---|
+| GET | `/api/v1/health` | public | Liveness check `{ success, message: "ok" }` |
+| GET | `/` | public | Simple server-up message (kept from initial setup) |
+
+---
+
+## Auth — Better Auth (`/api/auth/*`, handled by Better Auth, not our response format)
+
+| Method | URL | Auth | Purpose |
+|---|---|---|---|
+| POST | `/api/auth/sign-up/email` | public | Register. Body: `name, email, password, image?, bloodGroup, district, upazila` (confirm_password is frontend-only). **`role`/`status` are rejected** (`input: false`); defaults `donor`/`active` applied server-side. Rate limited. |
+| POST | `/api/auth/sign-in/email` | public | Login. Body: `email, password`. Starts session cookie. Rate limited. |
+| POST | `/api/auth/sign-out` | session | Logout, clears session. |
+| GET | `/api/auth/get-session` | session | Current session for `authClient` (drives private-route persistence on reload). |
+| POST | `/api/auth/jwt` | session | JWT plugin: `authClient.jwt.getToken()` returns Bearer token for `/api/v1` protected APIs (HS256, TTL 1h). |
+
+Email verification and password-reset endpoints are intentionally **not enabled** (assignment rule).
+
+### Custom auth
+
+| Method | URL | Auth | Purpose |
+|---|---|---|---|
+| GET | `/api/v1/auth/me` | user | Current user profile from DB: `id, name, email, image, bloodGroup, district, upazila, role, status`. Drives profile page + role-based UI. |
+
+---
+
+## Users
+
+| Method | URL | Auth | Purpose |
+|---|---|---|---|
+| PATCH | `/api/v1/users/profile` | user | Update own profile. Body (all optional): `name, image, bloodGroup, district, upazila`. **Never** `email`, `role`, `status`. |
+| GET | `/api/v1/users/search?bloodGroup=&district=&upazila=` | public | Donor search. Returns active users with role `donor` or `volunteer` (excludes admins and blocked). Fields: `id, name, image, bloodGroup, district, upazila, email`? — **no email** (public exposure). Returns `items`. |
+| GET | `/api/v1/users?page=&limit=&status=` | admin | All users table. `status` filter: `active`/`blocked`. Fields: `id, name, email, image, role, status`. |
+| PATCH | `/api/v1/users/:id/status` | admin | Block/unblock. Body: `{ status: "active" \| "blocked" }`. Cannot block self. |
+| PATCH | `/api/v1/users/:id/role` | admin | Body: `{ role: "volunteer" \| "admin" }`. Make-volunteer (donor→volunteer) and make-admin (donor/volunteer→admin) actions. |
+
+---
+
+## Donations
+
+| Method | URL | Auth | Purpose |
+|---|---|---|---|
+| GET | `/api/v1/donations/public?bloodGroup=&district=` | public | **Pending only** requests for the public page. Fields: `recipientName, recipientDistrict, recipientUpazila, bloodGroup, donationDate, donationTime, _id`. Newest first. |
+| GET | `/api/v1/donations/mine?page=&limit=&status=` | user | Own requests (any role's own), filter by `pending/inprogress/done/canceled`, paginated. Full fields incl. `donorName, donorEmail`. |
+| GET | `/api/v1/donations/all?page=&limit=&status=` | admin/volunteer | All users' requests, same shape/filters/pagination as `mine`. |
+| GET | `/api/v1/donations/:id` | user | Details page (private). Full request. If `status === "inprogress"` also includes `donorName, donorEmail`. |
+| POST | `/api/v1/donations` | user | Create request. Body per [VALIDATION.md](./VALIDATION.md). `requesterId/Name/Email` from `req.user`, `status` forced to `pending`, `donorId` = null. **Blocked users → 403.** |
+| PATCH | `/api/v1/donations/:id` | user (owner) | Update own request. Allowed only while `status === "pending"` (see OPEN_QUESTIONS Q4). Status/donor fields ignored. |
+| DELETE | `/api/v1/donations/:id` | user (owner) or admin | Delete (frontend shows confirmation modal first). |
+| POST | `/api/v1/donations/:id/accept` | user | Donate/accept: `pending → inprogress`, assigns `donorId/Name/Email`. Atomic `findOneAndUpdate({ _id, status: "pending" })`. Requester cannot accept own request → 403. Already accepted → 409. |
+| PATCH | `/api/v1/donations/:id/status` | user (assigned donor) / admin / volunteer | Body: `{ status: "done" \| "canceled" }`. Only from `inprogress`. Wrong transition → 409. |
+
+---
+
+## Funding (Stripe)
+
+| Method | URL | Auth | Purpose |
+|---|---|---|---|
+| GET | `/api/v1/funding?page=&limit=` | user | Funding table (name, amount, date, status), newest first, paginated. |
+| POST | `/api/v1/funding/create-session` | user | Body: `{ amount }` (USD, min 0.50). Creates Stripe Checkout session + `pending` fund record, returns `{ url }`. Frontend redirects. Blocked → 403. Rate limited. |
+| POST | `/api/v1/funding/webhook` | Stripe signature | Raw-body route mounted **before** `express.json`. Verifies `STRIPE_WEBHOOK_SECRET`; updates fund status idempotently. Never trusts redirects. |
+
+Details: [PAYMENT_STRIPE.md](./PAYMENT_STRIPE.md).
+
+---
+
+## Dashboard
+
+| Method | URL | Auth | Purpose |
+|---|---|---|---|
+| GET | `/api/v1/dashboard/stats` | admin/volunteer | `{ totalUsers, totalFunding, totalBloodDonationRequests }` for the 3 stat cards. `totalFunding` = sum of `succeeded` funds. |
+
+Donor home page needs no extra endpoint — it uses `/donations/mine?limit=3`.
+
+---
+
+## Contact
+
+| Method | URL | Auth | Purpose |
+|---|---|---|---|
+| POST | `/api/v1/contact` | public | Homepage contact form. Body: `name, email, message`. Rate limited. |
+| GET | `/api/v1/contact` | admin | List messages, newest first (admin "content management" surface). |
+
+---
+
+## Chatbot
+
+| Method | URL | Auth | Purpose |
+|---|---|---|---|
+| POST | `/api/v1/chatbot` | public | Body: `{ message }`. Returns `{ reply }` — AI answer about blood donation, always with the "consult a healthcare professional" disclaimer appended. System prompt restricts scope. Rate limited. |
+
+---
+
+## Error responses
+
+Every failure uses the standard shape and correct status code — see [ERROR_HANDLING.md](./ERROR_HANDLING.md). Better Auth endpoints return Better Auth's own error format (frontend handles both).

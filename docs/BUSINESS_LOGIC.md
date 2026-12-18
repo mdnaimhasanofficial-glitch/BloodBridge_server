@@ -1,0 +1,64 @@
+# Business Logic
+
+All rules below are enforced on the **backend**. The frontend may mirror them for UX, but never as the only check.
+
+## Users & roles
+
+1. **Default role is `donor`; default status is `active`** — applied server-side at registration (`input: false` + `databaseHooks`). Public sign-up can never set `role` or `status`.
+2. **Only admin can change roles** (make volunteer / make admin) **and block/unblock users.** No API can create an admin; admins are made by editing the database.
+3. **Blocked users cannot create donation requests** and cannot use protected write APIs (`POST /donations`, `PATCH /users/profile`, funding, accept, status changes) → 403.
+4. Admins **cannot block themselves** (prevents lockout).
+5. Donor search returns only `active` users with role `donor`/`volunteer` (admins excluded — administrative label, not a donor listing) and **never exposes emails** publicly.
+
+## Donation requests
+
+6. **New requests always start as `pending`.** `status` is never accepted from the client on create; `donorId` starts `null`.
+7. **Only active users can create requests**; requester identity (`requesterId/Name/Email`) is taken from `req.user`, never from the body.
+8. **Donors manage only their own requests** (edit/delete). **Admin manages all.** **Volunteers:** per §4.3, on the All Requests page they may only *view all* and *update status*; per §2.1 they may create/manage their own. Ownership checks make "volunteer editing someone else's request" impossible regardless of page (see OPEN_QUESTIONS Q2).
+9. **Edit is allowed only while `status === "pending"`** — once a donor has been assigned, the location/date must not change under them (OPEN_QUESTIONS Q4). Status and donor fields are never editable via update.
+10. **Delete** (owner or admin) requires no status precondition; frontend shows a confirmation modal first (assignment requirement).
+
+## Donation status transitions (assignment rules)
+
+```
+pending ──accept──▶ inprogress ──▶ done
+   │                  │
+   │                  └──▶ canceled
+   └──(delete instead of cancel while pending)
+```
+
+| Transition | Trigger | Who | Guard |
+|---|---|---|---|
+| `pending → inprogress` | `POST /donations/:id/accept` | any active user **except the requester** | atomic |
+| `inprogress → done` | `PATCH /donations/:id/status` | assigned donor, admin, volunteer | status must be `inprogress` |
+| `inprogress → canceled` | `PATCH /donations/:id/status` | assigned donor, admin, volunteer | status must be `inprogress` |
+
+11. **Only one donor can successfully accept a pending request** — enforced with an **atomic operation**:
+    ```js
+    DonationRequest.findOneAndUpdate(
+      { _id: id, status: "pending" },      // guard: still pending
+      { $set: { status: "inprogress", donorId, donorName, donorEmail } },
+      { new: true }
+    )
+    ```
+    Two concurrent accepts → exactly one matches the guard; the other gets `null` → **409 "Request already accepted"**. No read-then-write race.
+12. **A request cannot be accepted twice** (same guard). Accepting your own request → 403.
+13. **`done` and `canceled` are only reachable from `inprogress`** — any other current status → 409. After `done`/`canceled` no further transitions are possible.
+14. Volunteer status updates use the same transition guard as everyone else — they cannot jump `pending → done`.
+15. Done/cancel buttons are a frontend concern (shown only when `inprogress`); the API rejects invalid transitions regardless.
+
+## Funding
+
+16. Payment status is **server-controlled**: only the Stripe webhook (signature-verified) or the server-side session verification marks a fund `succeeded`. A success redirect or frontend claim is never trusted.
+17. **Duplicate webhook processing is prevented** by a unique index on `stripeSessionId` plus an idempotent update (`status: "pending" → "succeeded"` matches at most one document).
+18. `totalFunding` on the dashboard = sum of `succeeded` funds only.
+19. Amounts are USD, minimum 0.50 (Stripe minimum).
+
+## Chatbot
+
+20. Responses are limited to blood-donation knowledge (system prompt) and **always include a disclaimer to consult a healthcare professional** for personal medical advice.
+
+## General
+
+21. Ownership/authorization is verified on the backend for every mutating request — never from client-supplied ids.
+22. Pagination is used where required (my requests, all requests, all users, funding); lists are ordered deterministically (`createdAt` desc).
