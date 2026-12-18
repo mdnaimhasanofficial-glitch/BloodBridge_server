@@ -1,20 +1,28 @@
+// dotenv must load BEFORE any module reads process.env
+// (app.js builds CORS origins at import time).
+import "dotenv/config";
+
 import app from "./app.js";
-import { connectDB } from "./src/config/db.js"
-import dotenv from 'dotenv'
-dotenv.config()
+import { connectDB } from "./src/config/db.js";
+import { getAuth } from "./src/config/better-auth.js";
 
+const start = async () => {
+  try {
+    const PORT = process.env.PORT || 4000;
 
-const start = async()=>{
-    try{
-        const PORT = process.env.PORT;
-        await connectDB()
-        console.log('Database connection successfully!');
-        app.listen(PORT , ()=>{
-            console.log(`Server is running on port ${PORT}`);
-        })
-    }catch(error){
-        console.log(error);
-    }
-}
+    await connectDB();
+    console.log("Database connection successfully!");
 
-start()
+    // Fail fast at boot if Better Auth config or the DB handle is unusable.
+    getAuth();
+
+    app.listen(PORT, () => {
+      console.log(`Server is running on port ${PORT}`);
+    });
+  } catch (error) {
+    console.error("Failed to start server:", error);
+    process.exit(1);
+  }
+};
+
+start();
