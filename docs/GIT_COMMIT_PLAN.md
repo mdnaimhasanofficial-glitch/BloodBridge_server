@@ -13,8 +13,8 @@ Progressive commits after meaningful milestones. No squashing, no fake commits, 
 | 7 | `docs: add security, Stripe payment, error, validation, and env var documentation` | Phase 2 security/payment docs | ✅ done |
 | 8 | `docs: add testing, deployment, and implementation plans` | Phase 2 planning docs | ⏳ this batch |
 | 9 | `docs: add root README and AGENTS guide` | Repo-level docs | ⏳ this batch |
-| 10 | `chore: replace custom auth with Better Auth + MongoDB adapter` | Phase 3: foundation (Better Auth instance, DB wiring, remove bcrypt/custom session) | planned |
-| 11 | `feat(auth): add JWT verification and role authorization middleware` | Phase 3: `authenticate` + `authorize` + error middleware | planned |
+| 10 | `chore: replace custom auth with Better Auth + MongoDB adapter` | Phase 3: foundation (Better Auth instance, DB wiring, remove bcrypt/custom session) | ✅ done |
+| 11 | `feat(auth): add JWT issuance, verification, and /me endpoint` | Phase 3: `authenticate` + error middleware + `POST /api/auth/jwt` + `GET /api/v1/auth/me` (`authorize` moves to row 12, users module) | ⏳ this batch |
 | 12 | `feat(users): add profile, donor search, and admin user management APIs` | Phase 4 module | planned |
 | 13 | `feat(donations): add donation request APIs with atomic accept` | Phase 4 module | planned |
 | 14 | `feat(funding): add Stripe checkout session and webhook handling` | Phase 4 module | planned |

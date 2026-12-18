@@ -6,7 +6,7 @@ Small ordered steps. Each step is one commit-sized unit. **No coding starts unti
 
 | Step | Work | Depends on |
 |---|---|---|
-| 3.1 | Install new deps only: `better-auth`, `@better-auth/mongodb-adapter`, `zod`, `stripe`, `express-rate-limit` (keep `jsonwebtoken` for JWT verify; `bcryptjs` removed with custom auth) | approval |
+| 3.1 | Install new deps only: `better-auth` (bundles the MongoDB adapter — `@better-auth/mongodb-adapter` no longer exists as a package), `zod`, `stripe`, `express-rate-limit` (keep `jsonwebtoken` for JWT sign+verify; `bcryptjs` removed with custom auth) | approval |
 | 3.2 | `src/config/better-auth.js`: email/password plugin, MongoDB adapter on same DB, `additionalFields` (bloodGroup, district, upazila; `role`/`status` as `input:false`), `databaseHooks` defaults (`donor`/`active`), JWT plugin (1h), `trustedOrigins`, disabled verification | 3.1 |
 | 3.3 | `app.js`: mount `/api/auth` handler **before** `express.json`, CORS with `CLIENT_URL` + credentials, rate limiter, `express.raw` webhook route before json parser, health route | 3.2 |
 | 3.4 | Rewrite `src/modules/auth/*`: mongoose `User` model (`"user"` collection, strip old custom Session model), `/auth/me`, remove bcrypt/register/login services | 3.2 |

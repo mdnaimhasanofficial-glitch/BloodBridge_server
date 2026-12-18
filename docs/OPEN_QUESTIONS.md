@@ -51,7 +51,9 @@ Unresolved decisions and conflicts. **Nothing here is treated as approved.**
 
 ## Decisions taken (recorded, not questions)
 
-- **Auth:** replace custom bcrypt+Session+JWT with **Better Auth + MongoDB Adapter + JWT plugin** — your explicit approval (C1). `jsonwebtoken` retained only to verify Better Auth's HS256 token with `BETTER_AUTH_SECRET` (one secret, documented).
+- **Auth:** replace custom bcrypt+Session+JWT with **Better Auth + MongoDB Adapter + JWT** — your explicit approval (C1). `jsonwebtoken` retained for the API JWT (sign + verify) with `BETTER_AUTH_SECRET` (one secret, documented).
+- **JWT issuance deviation (recorded):** current Better Auth's `jwt()` plugin issues JWKS-based asymmetric tokens (adds a `jwks` collection, 15-min default), contradicting the approved HS256 single-secret design. Resolution: `POST /api/auth/jwt` is our own route (`issueJwtController`) — session cookie → `sub`-only HS256 token, TTL 1h, signed with `jsonwebtoken`. Documented path, payload, and secret unchanged; no extra collections or packages.
+- **`@better-auth/mongodb-adapter` no longer exists on npm** — the MongoDB adapter ships inside `better-auth` (`better-auth/adapters/mongodb`); IMPLEMENTATION_PLAN 3.1 wording corrected.
 - **Frontend language:** JavaScript (you chose; assignment allows JS/TS).
 - **`JWT_SECRET` → `BETTER_AUTH_SECRET`** consolidation to avoid two secrets.
 - **Status enum:** assignment's `active`/`blocked` overrides code's `active`/`inactive`/`suspended` (C5).

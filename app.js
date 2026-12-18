@@ -4,6 +4,8 @@ import { rateLimit } from "express-rate-limit";
 import { toNodeHandler } from "better-auth/node";
 
 import { getAuth } from "./src/config/better-auth.js";
+import authRoutes, { authApiRoutes } from "./src/modules/auth/auth.routes.js";
+import { errorHandler, notFound } from "./src/middleware/error.middleware.js";
 
 const app = express();
 
@@ -33,6 +35,10 @@ const authLimiter = rateLimit({
 app.post("/api/auth/sign-up/email", authLimiter);
 app.post("/api/auth/sign-in/email", authLimiter);
 
+// Our token exchange: Better Auth session cookie → HS256 API token (1h).
+// Registered BEFORE the catch-all so /api/auth/jwt is handled by us, not Better Auth.
+app.use("/api/auth", authApiRoutes);
+
 // Better Auth owns everything under /api/auth.
 // Mounted BEFORE express.json() so it can read the raw body itself
 // (official Better Auth + Express 5 guide; Express 5 wildcard = /*splat syntax).
@@ -50,8 +56,15 @@ app.get("/api/v1/health", (req, res) => {
   res.status(200).json({ success: true, message: "ok" });
 });
 
+// Our protected API surface (standard { success, message, data } format).
+app.use("/api/v1/auth", authRoutes);
+
 app.get("/", (req, res) => {
   res.send("Your server is work fine!");
 });
+
+// Unknown /api/v1 route → JSON 404, then the single global error formatter.
+app.use("/api/v1", notFound);
+app.use(errorHandler);
 
 export default app;

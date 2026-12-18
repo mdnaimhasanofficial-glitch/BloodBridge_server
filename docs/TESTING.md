@@ -10,7 +10,7 @@ Goal: verify business rules and security where they actually live — the backen
 
 | ID | Case | Expect |
 |---|---|---|
-| T-Auth-1 | Register new user with full fields | 201; role=`donor`, status=`active` |
+| T-Auth-1 | Register new user with full fields | 200 (Better Auth sign-up responds 200, not 201); role=`donor`, status=`active` |
 | T-Auth-1b | Sign-up body containing `role:"admin"` | role still `donor` (input rejected) |
 | T-Auth-1c | Duplicate email | 409 |
 | T-Auth-2 | Access protected API without/with bad JWT | 401 |
