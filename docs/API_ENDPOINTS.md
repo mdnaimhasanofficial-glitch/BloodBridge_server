@@ -22,7 +22,7 @@ Pagination query (where noted): `?page=1&limit=10&status=<filter>` → `data: { 
 
 | Method | URL | Auth | Purpose |
 |---|---|---|---|
-| POST | `/api/auth/sign-up/email` | public | Register. Body: `name, email, password, image?, bloodGroup, district, upazila` (confirm_password is frontend-only). **`role`/`status` are rejected** (`input: false`); defaults `donor`/`active` applied server-side. Rate limited. |
+| POST | `/api/auth/sign-up/email` | public | Register. Body: `name, email, password, image?, bloodGroup, district, upazila` (confirm_password is frontend-only). **`role`/`status` are rejected** (`input: false` → 400); defaults `donor`/`active` applied server-side. Duplicate email → **422** (Better Auth's format). Rate limited (shared 10/15 min budget with sign-in). |
 | POST | `/api/auth/sign-in/email` | public | Login. Body: `email, password`. Starts session cookie. Rate limited. |
 | POST | `/api/auth/sign-out` | session | Logout, clears session. |
 | GET | `/api/auth/get-session` | session | Current session for `authClient` (drives private-route persistence on reload). |

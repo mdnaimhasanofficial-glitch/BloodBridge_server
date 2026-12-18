@@ -12,7 +12,7 @@ Goal: verify business rules and security where they actually live — the backen
 |---|---|---|
 | T-Auth-1 | Register new user with full fields | 200 (Better Auth sign-up responds 200, not 201); role=`donor`, status=`active` |
 | T-Auth-1b | Sign-up body containing `role:"admin"` | role still `donor` (input rejected) |
-| T-Auth-1c | Duplicate email | 409 |
+| T-Auth-1c | Duplicate email | 422 (Better Auth's own format, `USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL`) — sign-up is a Better Auth endpoint, not our envelope |
 | T-Auth-2 | Access protected API without/with bad JWT | 401 |
 | T-Auth-3 | Volunteer calls admin-only endpoint (`GET /users`) | 403 |
 | T-Auth-4 | Non-admin calls `PATCH /users/:id/role` | 403; admin succeeds |

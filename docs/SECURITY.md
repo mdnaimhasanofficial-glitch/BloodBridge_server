@@ -22,7 +22,7 @@
 
 | Target | Limit |
 |---|---|
-| `/api/auth/*` (sign-up/sign-in) | 10 requests / 15 min per IP |
+| `/api/auth/sign-up/email` + `/api/auth/sign-in/email` | one **shared** budget: 10 requests / 15 min per IP (failed attempts count) |
 | `POST /api/v1/funding/create-session` | 10 / 15 min |
 | `POST /api/v1/chatbot` | 20 / 15 min |
 | `POST /api/v1/contact` | 5 / 15 min |
@@ -32,6 +32,10 @@
 - `cors({ origin: [CLIENT_URL], credentials: true })` — explicit whitelist, **no wildcard** in production (wildcard + credentials is rejected by browsers anyway).
 - Better Auth `trustedOrigins` includes `CLIENT_URL` so cross-origin cookies work.
 - Local development may allow `http://localhost:3000` explicitly.
+
+## CSRF (Better Auth origin check)
+
+Verified 2026-12-19: cookie-bearing `POST /api/auth/*` requests (jwt, sign-out, sign-in with session) **must** carry a trusted `Origin` header — otherwise `403 MISSING_OR_NULL_ORIGIN`, and a foreign origin gives `403 INVALID_ORIGIN`. Browser POSTs always send `Origin`/`Sec-Fetch-*`, so the frontend needs no extra work; only raw tools (curl/Postman) must set `Origin: <CLIENT_URL>`. Cookie-less non-browser requests without `Origin` are not rejected by design — they carry no session, so they are not a CSRF vector.
 
 ## Environment secrets
 

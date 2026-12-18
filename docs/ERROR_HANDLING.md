@@ -37,7 +37,8 @@ service throws Error(message) with error.statusCode
 | 401 | Unauthorized | Missing/invalid/expired JWT, unknown user in token |
 | 403 | Forbidden | Blocked account, wrong role, not owner, self-block prevention, requester accepting own request |
 | 404 | Not Found | Resource id does not exist |
-| 409 | Conflict | Email already exists, request already accepted, invalid status transition |
+| 409 | Conflict | Request already accepted, invalid status transition |
+| 422 | Unprocessable Entity | Duplicate email on Better Auth sign-up (`USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL`) — Better Auth's own format, not our envelope |
 | 429 | Too Many Requests | Rate limiter |
 | 500 | Internal Server Error | Unexpected failure (generic message, no internals leaked) |
 
