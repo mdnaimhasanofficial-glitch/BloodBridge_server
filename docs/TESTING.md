@@ -1,0 +1,81 @@
+# Testing
+
+Goal: verify business rules and security where they actually live — the backend. Tooling kept minimal: **Node's built-in `node:test` + `supertest`** against an in-process `app` (no heavy framework, beginner-readable). Tests run against a **separate test database** (never production data).
+
+> Status: strategy documented in Phase 2; tests are written and executed in Phase 5. Any test not run will be explicitly reported as not run.
+
+## Test suites
+
+### T-Auth — Authentication & authorization
+
+| ID | Case | Expect |
+|---|---|---|
+| T-Auth-1 | Register new user with full fields | 201; role=`donor`, status=`active` |
+| T-Auth-1b | Sign-up body containing `role:"admin"` | role still `donor` (input rejected) |
+| T-Auth-1c | Duplicate email | 409 |
+| T-Auth-2 | Access protected API without/with bad JWT | 401 |
+| T-Auth-3 | Volunteer calls admin-only endpoint (`GET /users`) | 403 |
+| T-Auth-4 | Non-admin calls `PATCH /users/:id/role` | 403; admin succeeds |
+| T-Auth-5 | Unauthenticated `GET /donations/:id` | 401 |
+| T-Auth-6 | Blocked user: `POST /donations`, `POST /funding/create-session` | 403 |
+
+### T-Don — Donation business rules
+
+| ID | Case | Expect |
+|---|---|---|
+| T-Don-1 | Create request as active user | 201, status=`pending`, donorId=null; body-supplied `status` ignored |
+| T-Don-2 | Accept own request / accept twice (sequential) | 403 / second → 409, exactly one donor assigned |
+| T-Don-2b | Two concurrent accepts (Promise.all) | exactly one 200, other 409 (atomic guard) |
+| T-Don-3 | `pending → done` direct; `done → canceled` | 409 both |
+| T-Don-4 | Owner edits own pending request | 200; edit while inprogress → 409/403 (per Q4) |
+| T-Don-5 | Non-owner (non-admin) deletes request | 403; owner deletes → 200 |
+| T-Don-6 | `GET /donations/mine?limit=3` | ≤3 items, own only, newest first |
+| T-Don-7 | Pagination math: `page=2&limit=10&status=pending` | correct slice + `meta.total` |
+| T-Don-8 | Admin `GET /donations/all` sees everyone's | all requesters present |
+| T-Don-9 | Volunteer edits/deletes someone else's request | 403; volunteer updates status inprogress→done | 200 |
+| T-Don-10 | `GET /donations/public` | only `pending`, no donor/phone leakage |
+
+### T-User — User management
+
+| ID | Case | Expect |
+|---|---|---|
+| T-User-1 | Admin lists users with `status=blocked` filter | only blocked users, paginated |
+| T-User-2 | Block → user blocked; unblock → active; block self | 200, 200, 403 |
+| T-User-3 | Make volunteer, make admin (admin only) | 200 with new role |
+| T-User-4 | `PATCH /users/profile` with `email`/`role` in body | stripped — unchanged in DB |
+| T-Search-1 | Search by blood group/district; blocked/admin excluded; no emails | matches only active donors/volunteers |
+
+### T-Pay — Funding
+
+| ID | Case | Expect |
+|---|---|---|
+| T-Pay-1 | `create-session` amount 0.20 / invalid | 400; valid → fund `pending` + url returned |
+| T-Pay-2 | Webhook: bad signature | 400, fund unchanged |
+| T-Pay-2b | Webhook: valid `checkout.session.completed` (signed with test secret) | fund `succeeded`, `paidAt` set |
+| T-Pay-2c | Same webhook replayed | no change (idempotent) |
+| T-Pay-3 | Funding list ordering/pagination | newest first, meta correct |
+| T-Pay-4 | `GET /dashboard/stats` after mixed funds | `totalFunding` = succeeded sum only |
+
+### T-Dash / T-Contact / T-Chat
+
+| ID | Case | Expect |
+|---|---|---|
+| T-Dash-1 | Stats as admin/volunteer; as donor | 200 / 403 |
+| T-Contact-1 | Valid contact message; invalid email | 201 / 400 |
+| T-Chat-1 | Question about donation eligibility | 200, reply contains medical disclaimer; empty message → 400 |
+
+### Deployment smoke tests (manual, per [DEPLOYMENT.md](./DEPLOYMENT.md))
+
+- Health endpoint 200 on live URL; CORS preflight from live frontend origin; private API 401/403 as expected; webhook rejects unsigned POST; no secrets in client bundle.
+
+## What is intentionally NOT tested
+
+- Stripe real network calls (webhook tested by constructing signed test payloads).
+- Better Auth internals (trusted library; we test our hooks/defaults and Express integration).
+- Frontend E2E — manual verification checklist in Phase 6 handoff (Playwright optional later).
+
+## Running
+
+```bash
+npm test          # node --test (after Phase 5 wires the script)
+```
