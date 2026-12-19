@@ -41,6 +41,7 @@ Better Auth validates `email`, `password` (min length per Better Auth config), `
 | `updateDonationSchema` | Same fields, all optional; same stripping; status unchanged. |
 | `donationStatusSchema` | `status: ["done","canceled"]` (req) — `pending`/`inprogress` not accepted here (inprogress comes from accept). |
 | `listDonationsQuerySchema` | `page?`, `limit?` (1–50, default 10), `status?` (full enum, optional) |
+| `publicDonationQuerySchema` | `bloodGroup?` enum, `district?` string (GET `/donations/public`; invalid values → 400) |
 
 ### Funding
 

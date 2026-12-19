@@ -2,7 +2,7 @@
 
 Goal: verify business rules and security where they actually live — the backend. Tooling kept minimal: **Node's built-in `node:test` + `supertest`** against an in-process `app` (no heavy framework, beginner-readable). Tests run against a **separate test database** (never production data).
 
-> Status: **T-Auth, profile (T-User-4), and rate-limit suites implemented and passing (44 tests, `npm test`)** — plus both integration workflows verified end-to-end against the running frontend (auth: register → login → JWT → `/me` → refresh → logout; profile: view → edit → save → refresh → email locked → cross-user guard). Remaining suites (T-Don, T-User admin/search, T-Pay, T-Dash/Contact/Chat) land with their modules. Any test not run will be explicitly reported as not run.
+> Status: **T-Auth, profile (T-User-4), T-Don, and rate-limit suites implemented and passing (75 tests, `npm test`)** — plus three integration workflows verified end-to-end against the running frontend (auth: register → login → JWT → `/me` → refresh → logout; profile: view → edit → save → refresh → email locked → cross-user guard; donations: create → persist → details → edit → accept → status transitions → 401/403/409 → public list). Remaining suites (T-User admin/search, T-Pay, T-Dash/Contact/Chat) land with their modules. Any test not run will be explicitly reported as not run.
 
 ## Test suites
 
@@ -34,6 +34,8 @@ Goal: verify business rules and security where they actually live — the backen
 | T-Don-8 | Admin `GET /donations/all` sees everyone's | all requesters present |
 | T-Don-9 | Volunteer edits/deletes someone else's request | 403; volunteer updates status inprogress→done | 200 |
 | T-Don-10 | `GET /donations/public` | only `pending`, no donor/phone leakage |
+
+> **Implemented:** all T-Don rows run in `tests/donations.test.js` — create 201 (server-forced `pending`, body-supplied `status`/`requester*`/`donorId` stripped) · missing/invalid fields → 400 with `errors[].path` (enum, location, date/time ranges, message length) · missing/expired JWT → 401, blocked → 403 on every write · accept: self → 403, second → 409, **two concurrent accepts → exactly one 200** · transitions: `pending → done` → 409 (admin included), after `done` → 409 · edit: owner pending → 200, non-owner/volunteer → 403, admin → 200, after accept → 409 · delete: stranger → 403, owner/admin → 200 then 404 · lists: own rows only, `createdAt` desc, page/limit/status meta + `page=2` slice, admin `/all` sees all requesters, donor `/all` → 403 · public: no auth, pending only, exact 7-field projection, `bloodGroup`/`district` filters, bad enum → 400 · details: full request, donor contact only while `inprogress`, invalid/unknown id → 404.
 
 ### T-User — User management
 
