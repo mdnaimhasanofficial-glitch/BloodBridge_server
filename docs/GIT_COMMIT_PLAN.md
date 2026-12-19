@@ -24,5 +24,6 @@ Progressive commits after meaningful milestones. No squashing, no fake commits, 
 | 18 | `test(auth): add role authorization and auth flow tests` | Phase 5 verification | ✅ done (`bb30d45` fix + `e2a61da` — T-Auth + rate-limit suites, 29 passing; the fix aligned Better Auth with mongoose's connected DB, exposed by the suite) |
 | 19 | `test(donations): add status transition and atomic accept tests` | Phase 5 verification | ✅ done (`cb7b045` — 31 tests, incl. concurrent accepts) |
 | 20 | `docs: update API docs and add frontend handoff` | Phase 6 handoff | planned |
+| 21 | `test(dashboard): pin donor home API contract (auth/me + mine?limit=3)` | Phase 5 verification (donor dashboard) — no new endpoint is documented for the donor home, so the milestone is the contract suite | ✅ done (`fc06ab6` — 8 tests) |
 
-Count: **20 planned** (≥12 required). If a milestone needs splitting (e.g. donations CRUD vs status transitions), additional genuine commits are added — never padding.
+Count: **21 planned** (≥12 required). If a milestone needs splitting (e.g. donations CRUD vs status transitions), additional genuine commits are added — never padding.

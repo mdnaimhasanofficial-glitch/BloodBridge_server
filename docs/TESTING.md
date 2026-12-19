@@ -2,7 +2,7 @@
 
 Goal: verify business rules and security where they actually live — the backend. Tooling kept minimal: **Node's built-in `node:test` + `supertest`** against an in-process `app` (no heavy framework, beginner-readable). Tests run against a **separate test database** (never production data).
 
-> Status: **T-Auth, profile (T-User-4), T-Don, and rate-limit suites implemented and passing (75 tests, `npm test`)** — plus three integration workflows verified end-to-end against the running frontend (auth: register → login → JWT → `/me` → refresh → logout; profile: view → edit → save → refresh → email locked → cross-user guard; donations: create → persist → details → edit → accept → status transitions → 401/403/409 → public list). Remaining suites (T-User admin/search, T-Pay, T-Dash/Contact/Chat) land with their modules. Any test not run will be explicitly reported as not run.
+> Status: **T-Auth, profile (T-User-4), T-Don, donor-dashboard (T-Dash-Home), and rate-limit suites implemented and passing (83 tests, `npm test`)** — plus four integration workflows verified end-to-end against the running frontend (auth: register → login → JWT → `/me` → refresh → logout; profile: view → edit → save → refresh → email locked → cross-user guard; donations: create → persist → details → edit → accept → status transitions → 401/403/409 → public list; dashboard: login → dashboard fetch → profile summary → empty state → create → refetch → session refresh → persistence → 401/cross-donor isolation). Remaining suites (T-User admin/search, T-Pay, T-Dash-1 stats, T-Contact/Chat) land with their modules. Any test not run will be explicitly reported as not run.
 
 ## Test suites
 
@@ -59,6 +59,21 @@ Goal: verify business rules and security where they actually live — the backen
 | T-Pay-2c | Same webhook replayed | no change (idempotent) |
 | T-Pay-3 | Funding list ordering/pagination | newest first, meta correct |
 | T-Pay-4 | `GET /dashboard/stats` after mixed funds | `totalFunding` = succeeded sum only |
+
+### T-Dash-Home — Donor dashboard (implemented)
+
+The donor home has **no dedicated endpoint** ([API_ENDPOINTS.md](./API_ENDPOINTS.md) § Dashboard): it is served by `GET /auth/me` (welcome + sidebar profile) and `GET /donations/mine?limit=3` (recent requests). `tests/dashboard.test.js` pins both as the dashboard consumes them:
+
+| ID | Case | Expect |
+|---|---|---|
+| T-Dash-Home-1 | `GET /donations/mine?limit=3` with donor JWT | 200, exactly ≤3 newest rows, every table field present, `donorName/donorEmail` on the `inprogress` row |
+| T-Dash-Home-2 | No JWT / expired JWT | 401 |
+| T-Dash-Home-3 | Blocked donor reads dashboard data | 403 `Account blocked` |
+| T-Dash-Home-4 | Fresh donor (zero requests) | `items: []`, `meta.total: 0` (UI hides the section) |
+| T-Dash-Home-5 | Second donor's dashboard | own rows only — never another donor's data |
+| T-Dash-Home-6 | `GET /auth/me` welcome/profile fields | exact 9-field payload, role/status from DB |
+| T-Dash-Home-7 | Valid JWT for a deleted user | 401 on both dashboard calls (missing DB record) |
+| T-Dash-Home-8 | `?limit=0` | 400 with `errors[].path: "limit"` |
 
 ### T-Dash / T-Contact / T-Chat
 
