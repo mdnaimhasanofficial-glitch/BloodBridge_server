@@ -53,10 +53,14 @@ export function getAuth() {
   if (authInstance) return authInstance;
 
   const client = mongoose.connection.getClient();
-  if (!client) throw new Error("MongoDB is not connected yet");
+  // Use mongoose's connected Db (not client.db(), which falls back to the
+  // connection-string default) so Better Auth and our Mongoose models can
+  // never end up on different databases — e.g. tests that override dbName.
+  const db = mongoose.connection.db;
+  if (!client || !db) throw new Error("MongoDB is not connected yet");
 
   authInstance = betterAuth({
-    database: mongodbAdapter(client.db(), { client }),
+    database: mongodbAdapter(db, { client }),
     trustedOrigins: [process.env.CLIENT_URL].filter(Boolean),
     emailAndPassword: { enabled: true, requireEmailVerification: false },
     user: {
