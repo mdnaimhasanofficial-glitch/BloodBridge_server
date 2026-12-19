@@ -32,7 +32,7 @@ export const updateOwnProfile = async (userId, patch) => {
     ? await User.findByIdAndUpdate(
         userId,
         { $set: patch },
-        { new: true, runValidators: true, select: PROFILE_FIELDS }
+        { returnDocument: "after", runValidators: true, select: PROFILE_FIELDS }
       ).lean()
     : await User.findById(userId).select(PROFILE_FIELDS).lean();
 
