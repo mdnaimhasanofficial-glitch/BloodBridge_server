@@ -15,7 +15,7 @@ Progressive commits after meaningful milestones. No squashing, no fake commits, 
 | 9 | `docs: add root README and AGENTS guide` | Repo-level docs | ✅ done (`813a1c5`) |
 | 10 | `chore: replace custom auth with Better Auth + MongoDB adapter` | Phase 3: foundation (Better Auth instance, DB wiring, remove bcrypt/custom session) | ✅ done |
 | 11 | `feat(auth): add JWT issuance, verification, and /me endpoint` | Phase 3: `authenticate` + error middleware + `POST /api/auth/jwt` + `GET /api/v1/auth/me` (`authorize` moves to row 12, users module) | ✅ done (split into 2 genuine commits: `26a10ba` + `81ebf53` — milestone needed the plugin endpoint and middleware split) |
-| 12 | `feat(users): add profile, donor search, and admin user management APIs` | Phase 4 module | planned |
+| 12 | `feat(users): add profile, donor search, and admin user management APIs` | Phase 4 module | profile part ✅ done (`35b4ffc` + `6c74b89` — `PATCH /users/profile` + tests); donor search and admin list/status/role still planned |
 | 13 | `feat(donations): add donation request APIs with atomic accept` | Phase 4 module | planned |
 | 14 | `feat(funding): add Stripe checkout session and webhook handling` | Phase 4 module | planned |
 | 15 | `feat(contact): add contact form API` | Phase 4 module | planned |

@@ -2,7 +2,7 @@
 
 Goal: verify business rules and security where they actually live — the backend. Tooling kept minimal: **Node's built-in `node:test` + `supertest`** against an in-process `app` (no heavy framework, beginner-readable). Tests run against a **separate test database** (never production data).
 
-> Status: **T-Auth and rate-limit suites implemented and passing (29 tests, `npm test`)** — including the integration workflow verified end-to-end against the running frontend (register → login → JWT → `/me` → refresh → logout). Remaining suites (T-Don, T-User, T-Pay, T-Dash/Contact/Chat) land with their modules. Any test not run will be explicitly reported as not run.
+> Status: **T-Auth, profile (T-User-4), and rate-limit suites implemented and passing (44 tests, `npm test`)** — plus both integration workflows verified end-to-end against the running frontend (auth: register → login → JWT → `/me` → refresh → logout; profile: view → edit → save → refresh → email locked → cross-user guard). Remaining suites (T-Don, T-User admin/search, T-Pay, T-Dash/Contact/Chat) land with their modules. Any test not run will be explicitly reported as not run.
 
 ## Test suites
 
@@ -44,6 +44,8 @@ Goal: verify business rules and security where they actually live — the backen
 | T-User-3 | Make volunteer, make admin (admin only) | 200 with new role |
 | T-User-4 | `PATCH /users/profile` with `email`/`role` in body | stripped — unchanged in DB |
 | T-Search-1 | Search by blood group/district; blocked/admin excluded; no emails | matches only active donors/volunteers |
+
+> **Implemented:** the profile rows run in `tests/users.test.js` — valid update (name/blood group/location) → 200 + DB check; invalid values (short name, empty district, bad enum, non-URL `image`) → 400 with `errors[].path`; unauthenticated → 401; blocked account → 403 (write) while `GET /auth/me` still reads; another user's `id`/`_id`/`role`/`status` in the body ignored (target row unchanged); empty body → no-op 200. Admin list/block/role rows and T-Search-1 await their endpoints.
 
 ### T-Pay — Funding
 

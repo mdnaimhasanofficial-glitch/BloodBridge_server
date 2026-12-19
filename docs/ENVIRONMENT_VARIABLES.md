@@ -26,7 +26,7 @@ Migration note: existing `JWT_SECRET` is superseded by `BETTER_AUTH_SECRET` (sin
 | `NEXT_PUBLIC_API_URL` | Backend base URL for `/api/v1` | `http://localhost:4000/api/v1` |
 | `NEXT_PUBLIC_SERVER_URL` | Backend origin for Better Auth client (`/api/auth`) | `http://localhost:4000` |
 | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Stripe publishable key (public by design) | `pk_test_...` |
-| `NEXT_PUBLIC_IMAGEBB_API_KEY` | ImageBB avatar upload key (public by design) | `<imagebb-key>` |
+| `NEXT_PUBLIC_IMGBB_KEY` | ImageBB avatar upload key (public by design; read by `src/lib/imagebb.js`) | `<imagebb-key>` |
 
 ## Rules
 
