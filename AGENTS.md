@@ -46,7 +46,7 @@ src/config/                  # db.js, better-auth.js
 ```bash
 npm run dev    # nodemon — only when the user explicitly asks
 npm start      # node server.js
-npm test       # node --test (wired in Phase 5)
+npm test       # node --test (T-Auth + rate-limit suites)
 ```
 
 Avoid: repeated builds, re-reading whole files, installing packages without checking `package.json`, running dev server unprompted, generating sample data.

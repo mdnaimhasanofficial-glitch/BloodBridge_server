@@ -2,7 +2,7 @@
 
 Goal: verify business rules and security where they actually live — the backend. Tooling kept minimal: **Node's built-in `node:test` + `supertest`** against an in-process `app` (no heavy framework, beginner-readable). Tests run against a **separate test database** (never production data).
 
-> Status: strategy documented in Phase 2; tests are written and executed in Phase 5. Any test not run will be explicitly reported as not run.
+> Status: **T-Auth and rate-limit suites implemented and passing (29 tests, `npm test`)** — including the integration workflow verified end-to-end against the running frontend (register → login → JWT → `/me` → refresh → logout). Remaining suites (T-Don, T-User, T-Pay, T-Dash/Contact/Chat) land with their modules. Any test not run will be explicitly reported as not run.
 
 ## Test suites
 
@@ -77,5 +77,10 @@ Goal: verify business rules and security where they actually live — the backen
 ## Running
 
 ```bash
-npm test          # node --test (after Phase 5 wires the script)
+npm test          # node --test — runs tests/*.test.js (currently T-Auth + rate-limit)
 ```
+
+Rate-limit note: sign-up/sign-in share a 10 / 15 min per-IP budget that lives
+in process memory, so each suite file runs in its own process — the rate-limit
+suite burns its own budget and cannot affect the others. Restart the server (or
+wait out the window) if manual testing hits 429.

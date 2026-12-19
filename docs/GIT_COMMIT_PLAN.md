@@ -21,7 +21,7 @@ Progressive commits after meaningful milestones. No squashing, no fake commits, 
 | 15 | `feat(contact): add contact form API` | Phase 4 module | planned |
 | 16 | `feat(chatbot): add AI blood donation chatbot API` | Phase 4 module | planned |
 | 17 | `feat(dashboard): add admin statistics API` | Phase 4 module | planned |
-| 18 | `test(auth): add role authorization and auth flow tests` | Phase 5 verification | planned |
+| 18 | `test(auth): add role authorization and auth flow tests` | Phase 5 verification | ✅ done (`bb30d45` fix + `e2a61da` — T-Auth + rate-limit suites, 29 passing; the fix aligned Better Auth with mongoose's connected DB, exposed by the suite) |
 | 19 | `test(donations): add status transition and atomic accept tests` | Phase 5 verification | planned |
 | 20 | `docs: update API docs and add frontend handoff` | Phase 6 handoff | planned |
 
