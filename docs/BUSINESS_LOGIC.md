@@ -49,10 +49,10 @@ pending ──accept──▶ inprogress ──▶ done
 
 ## Funding
 
-16. Payment status is **server-controlled**: only the Stripe webhook (signature-verified) or the server-side session verification marks a fund `succeeded`. A success redirect or frontend claim is never trusted.
-17. **Duplicate webhook processing is prevented** by a unique index on `stripeSessionId` plus an idempotent update (`status: "pending" → "succeeded"` matches at most one document).
+16. Payment status is **server-controlled**: only the Stripe webhook (signature-verified) or the server-side session verification marks a fund `succeeded`. A success redirect or frontend claim is never trusted. Only a `paid` Checkout session confirms money; an unpaid `checkout.session.completed` leaves the fund `pending`.
+17. **Duplicate webhook processing is prevented** by a unique index on `stripeSessionId` plus an idempotent update (`status: "pending" → "succeeded"` matches at most one document). Every status transition is guarded on `status: "pending"`, so final states cannot be overwritten by late/replayed events.
 18. `totalFunding` on the dashboard = sum of `succeeded` funds only.
-19. Amounts are USD, minimum 0.50 (Stripe minimum).
+19. Amounts are USD, minimum 0.50 (Stripe minimum), maximum 100000, rounded to cents before the Stripe charge and database write so both always match.
 
 ## Chatbot
 

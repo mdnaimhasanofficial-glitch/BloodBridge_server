@@ -47,7 +47,8 @@ Better Auth validates `email`, `password` (min length per Better Auth config), `
 
 | Schema | Fields |
 |---|---|
-| `createSessionSchema` | `amount` (number, ≥ 0.50, ≤ 100000) |
+| `createSessionSchema` | `amount` (number, finite, ≥ 0.50, ≤ 100000, rounded to cents) |
+| `listFundingQuerySchema` | `page` (integer ≥ 1, default 1), `limit` (integer 1–50, default 10) |
 
 ### Contact
 

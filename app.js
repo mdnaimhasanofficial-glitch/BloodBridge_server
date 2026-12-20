@@ -9,6 +9,8 @@ import donationsRoutes from "./src/modules/donations/donations.routes.js";
 import dashboardRoutes from "./src/modules/dashboard/dashboard.routes.js";
 import contactRoutes from "./src/modules/contact/contact.routes.js";
 import chatbotRoutes from "./src/modules/chatbot/chatbot.routes.js";
+import fundingRoutes from "./src/modules/funding/funding.routes.js";
+import { webhookController as fundingWebhookController } from "./src/modules/funding/funding.controller.js";
 import { errorHandler, notFound } from "./src/middleware/error.middleware.js";
 
 const app = express();
@@ -67,6 +69,29 @@ const chatbotLimiter = rateLimit({
 app.post("/api/v1/contact", contactLimiter);
 app.post("/api/v1/chatbot", chatbotLimiter);
 
+// Funding checkout: SECURITY.md — 10 / 15 min per IP.
+const fundingLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (req, res) => {
+    res.status(429).json({
+      success: false,
+      message: "Too many requests. Please try again later.",
+    });
+  },
+});
+app.post("/api/v1/funding/create-session", fundingLimiter);
+
+// Stripe webhook must receive the RAW body for signature verification
+// (PAYMENT_STRIPE.md), so it is mounted before express.json().
+app.post(
+  "/api/v1/funding/webhook",
+  express.raw({ type: "application/json" }),
+  fundingWebhookController
+);
+
 // Our token exchange (POST /api/auth/jwt) is a Better Auth plugin endpoint,
 // so it is served by the same handler below — no separate router.
 
@@ -90,6 +115,7 @@ app.use("/api/v1/donations", donationsRoutes);
 app.use("/api/v1/dashboard", dashboardRoutes);
 app.use("/api/v1/contact", contactRoutes);
 app.use("/api/v1/chatbot", chatbotRoutes);
+app.use("/api/v1/funding", fundingRoutes);
 
 app.get("/", (req, res) => {
   res.send("Your server is work fine!");

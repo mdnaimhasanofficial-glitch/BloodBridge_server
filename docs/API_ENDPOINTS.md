@@ -74,6 +74,12 @@ Email verification and password-reset endpoints are intentionally **not enabled*
 | POST | `/api/v1/funding/create-session` | user | Body: `{ amount }` (USD, min 0.50). Creates Stripe Checkout session + `pending` fund record, returns `{ url }`. Frontend redirects. Blocked → 403. Rate limited. |
 | POST | `/api/v1/funding/webhook` | Stripe signature | Raw-body route mounted **before** `express.json`. Verifies `STRIPE_WEBHOOK_SECRET`; updates fund status idempotently. Never trusts redirects. |
 
+**Contract details**
+
+- `GET /api/v1/funding` — auth: active signed-in user (blocked → 403). Query: `page` (integer ≥ 1, default 1) and `limit` (integer 1–50, default 10); invalid values → 400 with `errors[].path`. Response `data`: `{ items, meta: { page, limit, total, totalPages } }`, newest first. Each item exposes only `{ id, name, amount, currency, status, paidAt, createdAt }`; `stripeSessionId` and `userId` are never returned.
+- `POST /api/v1/funding/create-session` — auth: active signed-in user. Body: `{ amount }` (finite number, 0.50–100000 USD, rounded to cents; unknown fields stripped). Returns **201** `{ success: true, message, data: { url } }` and creates one `pending` fund. Errors: 400 invalid amount, 401 missing/expired JWT, 403 blocked, 429 rate limit (10 / 15 min), 503 Stripe not configured / checkout creation failed (no fund created).
+- `POST /api/v1/funding/webhook` — Stripe only; `Stripe-Signature` verified against the raw body. 400 missing/invalid signature, 503 missing `STRIPE_WEBHOOK_SECRET`, 200 `{ success: true, message }` for accepted events (including unknown sessions no-op). Handled events and transitions are in [PAYMENT_STRIPE.md](./PAYMENT_STRIPE.md).
+
 Details: [PAYMENT_STRIPE.md](./PAYMENT_STRIPE.md).
 
 ---

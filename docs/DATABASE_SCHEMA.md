@@ -68,11 +68,11 @@ Status is **never** accepted from client input on create — backend forces `pen
 | `_id` | ObjectId | yes | generated | |
 | `userId` | ObjectId → `user` | yes | — | who initiated the funding |
 | `name` | String | yes | — | denormalized funder name (shown in table) |
-| `amount` | Number | yes | — | in USD, > 0 |
+| `amount` | Number | yes | — | in USD, minimum 0.50, rounded to cents |
 | `currency` | String | no | `usd` | |
-| `status` | String | enum `pending` \| `succeeded` \| `failed` \| `canceled` | `pending` | changed only by server (webhook/verify) |
+| `status` | String | enum `pending` \| `succeeded` \| `failed` \| `canceled` | `pending` | changed only by server webhook; transitions guarded on `pending` |
 | `stripeSessionId` | String | yes | — | Checkout Session id; **unique index** → duplicate webhook protection |
-| `paidAt` | Date | no | `null` | set when `succeeded` |
+| `paidAt` | Date | no | `null` | set only when `succeeded` |
 | `createdAt` / `updatedAt` | Date | no | now | Mongoose `timestamps` |
 
 **Indexes:** unique `{ stripeSessionId: 1 }`, `{ status: 1 }`, `{ createdAt: -1 }` (funding table ordering).

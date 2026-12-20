@@ -51,9 +51,9 @@ Verified 2026-12-19: cookie-bearing `POST /api/auth/*` requests (jwt, sign-out, 
 
 ## Payment webhook security
 
-- Webhook mounted with raw body and verified via `stripe.webhooks.constructEvent` against `STRIPE_WEBHOOK_SECRET`.
-- Fund status changes happen **only** server-side (webhook or server-side session retrieval). Success redirects are never trusted ([PAYMENT_STRIPE.md](./PAYMENT_STRIPE.md)).
-- Stripe secret key never reaches the frontend.
+- Webhook mounted with raw body and verified via `stripe.webhooks.constructEvent` against `STRIPE_WEBHOOK_SECRET`. Missing webhook secret returns 503 and never processes the request; invalid/missing signature returns 400.
+- Fund status changes happen **only** server-side (webhook or server-side session retrieval). Success redirects are never trusted ([PAYMENT_STRIPE.md](./PAYMENT_STRIPE.md)). Unpaid Checkout sessions stay `pending`; all transitions require `status: "pending"`.
+- Stripe secret key never reaches the frontend. Missing Stripe configuration or provider failure returns a safe 503 with no fabricated success and no pending fund record.
 
 ## Public data exposure
 

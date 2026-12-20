@@ -57,6 +57,14 @@
 - Webhook route uses raw body parsing, mounted **before** `express.json()`.
 - Only active authenticated users can create sessions; amount is re-validated server-side.
 
+## Implementation notes
+
+- **Route order:** `POST /api/v1/funding/webhook` is mounted directly in `app.js` with `express.raw({ type: "application/json" })` **before** `express.json()`; the rest of `/api/v1/funding` mounts after JSON parsing.
+- **Session creation:** validates `amount` (0.50–100000, rounded to cents), generates the fund `_id` first, creates the Stripe Checkout session with `mode: "payment"`, `metadata.fundId` + `payment_intent_data.metadata.fundId`, and `success_url: ${CLIENT_URL}/funding/success?session_id={CHECKOUT_SESSION_ID}` / `cancel_url: ${CLIENT_URL}/funding/cancel`, then stores the `pending` fund with the returned `stripeSessionId`. If Stripe is unconfigured or fails, the route returns a safe **503** and no fund; if storing the fund fails, the Checkout session is expired best-effort.
+- **Webhook handling:** missing `STRIPE_WEBHOOK_SECRET` → **503** (never processes unsigned input); invalid/missing signature → **400**. `checkout.session.completed` moves `pending → succeeded` (+ `paidAt`) only when `payment_status === "paid"` (or omitted); `checkout.session.expired` moves `pending → canceled`; `payment_intent.failed` / `payment_intent.payment_failed` (matched via `metadata.fundId`) moves `pending → failed`. Every update uses the `status: "pending"` guard; unknown sessions/events return 200 as a no-op.
+- **Funding list:** `GET /api/v1/funding` returns newest-first paginated items with only `{ id, name, amount, currency, status, paidAt, createdAt }` — internal `userId`/`stripeSessionId` never leave the server.
+- **Env compatibility:** the server reads `STRIPE_SECRET_KEY` (also accepts the legacy local `.env` spelling `STRIPE_SECRET_kEY` as a fallback). Keep the canonical name in new environments.
+
 ## Test-mode checklist
 
 - [ ] `STRIPE_SECRET_KEY` = `sk_test_...`

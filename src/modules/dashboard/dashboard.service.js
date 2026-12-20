@@ -10,10 +10,9 @@ import { DonationRequest } from "../donations/donations.model.js";
  *   totalFunding                  → sum of `succeeded` funds only
  *                                  (BUSINESS_LOGIC rule 18)
  *
- * `funds` has no Mongoose model yet (the funding module is a later
- * milestone), so the sum runs on the raw collection exactly as
- * PAYMENT_STRIPE.md documents it — the number lights up automatically
- * once funds exist. No invented statistics: only these three fields.
+ * `totalFunding` sums `succeeded` funds only (BUSINESS_LOGIC rule 18). The
+ * aggregate runs on the `funds` collection exactly as PAYMENT_STRIPE.md
+ * documents it — no invented statistics: only these three fields.
  */
 export const getStats = async () => {
   const funds = mongoose.connection.db.collection("funds");
