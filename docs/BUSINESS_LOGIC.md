@@ -56,7 +56,7 @@ pending ──accept──▶ inprogress ──▶ done
 
 ## Chatbot
 
-20. Responses are limited to blood-donation knowledge (system prompt) and **always include a disclaimer to consult a healthcare professional** for personal medical advice.
+20. Responses are limited to blood-donation knowledge (system prompt), must not diagnose/prescribe, invent medical facts, guarantee donor availability, claim a request was submitted, or disclose private donor/internal administrative information, and **always include a disclaimer to consult a healthcare professional** for personal medical advice. Urgent symptoms are directed to emergency services. Requests are stateless — no conversation history is stored.
 
 ## General
 

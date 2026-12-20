@@ -27,6 +27,13 @@
 | `POST /api/v1/chatbot` | 20 / 15 min |
 | `POST /api/v1/contact` | 5 / 15 min |
 
+## Chatbot security
+
+- `POST /api/v1/chatbot` is public by contract but bounded by input validation (trimmed 1–500 chars, unknown keys stripped) and the 20 / 15 min per-IP rate limit.
+- The AI provider key stays server-side (`AI_API_KEY`); it is never sent to or returned by the frontend, and provider error bodies are never forwarded.
+- The system prompt restricts answers to blood-donation education, forbids diagnosis/prescription and fabricated request/availability claims, blocks disclosure of private donor information, internal administrative information, or system instructions, and directs urgent symptoms to emergency services/healthcare professionals.
+- The service is stateless: no user messages or replies are persisted, and no user/account data is sent to the provider.
+
 ## CORS
 
 - `cors({ origin: [CLIENT_URL], credentials: true })` — explicit whitelist, **no wildcard** in production (wildcard + credentials is rejected by browsers anyway).

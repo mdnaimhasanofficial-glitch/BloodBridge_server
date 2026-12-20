@@ -14,7 +14,8 @@ Never commit real values. `.env` is gitignored. Placeholders only.
 | `NODE_ENV` | `development` \| `production` (cookie secure flags, CORS strictness) | `development` |
 | `STRIPE_SECRET_KEY` | Stripe **test-mode** secret key (server only) | `sk_test_...` |
 | `STRIPE_WEBHOOK_SECRET` | Verifies webhook signatures | `whsec_...` |
-| `AI_API_KEY` | Key for the chatbot AI provider (provider TBD — Q3) | `<provider-key>` |
+| `AI_API_KEY` | Server-only key for the chatbot AI provider (Q3). A key starting with `AIza` uses Google Gemini; any other key uses OpenAI Chat Completions. Leave unset to return the honest 503 "not configured" response. | `<provider-key>` |
+| `AI_MODEL` | Optional chatbot model override (defaults: `gemini-2.5-flash` for Gemini, `gpt-4o-mini` for OpenAI). | `gemini-2.5-flash` |
 
 Current committed `.env` (values never committed): `PORT`, `MONGO_URI`, `JWT_SECRET`.
 Migration note: existing `JWT_SECRET` is superseded by `BETTER_AUTH_SECRET` (single-secret model, [AUTHENTICATION_FLOW.md](./AUTHENTICATION_FLOW.md)); `JWT_SECRET` can be removed once Better Auth lands.

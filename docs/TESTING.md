@@ -2,7 +2,7 @@
 
 Goal: verify business rules and security where they actually live — the backend. Tooling kept minimal: **Node's built-in `node:test` + `supertest`** against an in-process `app` (no heavy framework, beginner-readable). Tests run against a **separate test database** (never production data).
 
-> Status: **T-Auth, profile (T-User-4), T-Search (T-Search-1), T-Don, donor-dashboard (T-Dash-Home), admin/volunteer dashboard (T-Admin + T-Volunteer), contact, chatbot and funding (T-Pay) suites implemented and passing (145 tests, `npm test`)** — plus integration workflows verified end-to-end against the running frontend (auth: register -> login -> JWT -> `/me` -> refresh -> logout; profile: view -> edit -> save -> refresh -> email locked -> cross-user guard; search: initial empty state -> blood group/district/upazila search -> results -> filter reset -> empty state -> error retry -> refresh resets; donations: create -> persist -> details -> edit -> accept -> status transitions -> 401/403/409 -> public list; dashboard: login -> dashboard fetch -> profile summary -> empty state -> create -> refetch -> session refresh -> persistence -> 401/cross-donor isolation; public website: home -> search -> public requests -> `?group=` prefilter -> contact -> chatbot -> 401 on private details -> 404). Funding's live Stripe test-key checkout-session creation was also verified against Stripe test mode (pending fund stored, Checkout URL returned, test session expired and cleaned up); signed webhook flows are covered with Stripe-generated test signatures. A real test-card payment E2E requires `STRIPE_WEBHOOK_SECRET` and is reported as not run when that secret is absent. Any test not run will be explicitly reported as not run.
+> Status: **T-Auth, profile (T-User-4), T-Search (T-Search-1), T-Don, donor-dashboard (T-Dash-Home), admin/volunteer dashboard (T-Admin + T-Volunteer), contact, chatbot and funding (T-Pay) suites implemented and passing (147 tests, `npm test`)** — plus integration workflows verified end-to-end against the running frontend (auth: register -> login -> JWT -> `/me` -> refresh -> logout; profile: view -> edit -> save -> refresh -> email locked -> cross-user guard; search: initial empty state -> blood group/district/upazila search -> results -> filter reset -> empty state -> error retry -> refresh resets; donations: create -> persist -> details -> edit -> accept -> status transitions -> 401/403/409 -> public list; dashboard: login -> dashboard fetch -> profile summary -> empty state -> create -> refetch -> session refresh -> persistence -> 401/cross-donor isolation; public website: home -> search -> public requests -> `?group=` prefilter -> contact -> chatbot -> 401 on private details -> 404). Funding's live Stripe test-key checkout-session creation was also verified against Stripe test mode (pending fund stored, Checkout URL returned, test session expired and cleaned up); signed webhook flows are covered with Stripe-generated test signatures. A real test-card payment E2E requires `STRIPE_WEBHOOK_SECRET` and is reported as not run when that secret is absent. Any test not run will be explicitly reported as not run. Chatbot UI/backend integration was verified live against the running app for validation, free-text/suggestion submission, duplicate-submit locking, the real unconfigured-provider 503 error with retry, and refresh reset; a live provider-generated reply was **not run** because `AI_API_KEY` is unset locally (provider success/failure/timeout paths are covered with mocked `fetch` in `tests/chatbot.test.js`).
 
 ## Test suites
 
@@ -113,12 +113,13 @@ Assignment §4.3: the volunteer home reuses the admin overview stats (`GET /dash
 
 | ID | Case | Expect |
 |---|---|---|
-| T-Chat-1 | Empty / >500-char message | 400 with `errors[].path: "message"` |
+| T-Chat-1 | Empty / >500-char message; unknown keys (`role`, `systemPrompt`) | 400 with `errors[].path: "message"`; extra keys stripped and never forwarded to provider |
 | T-Chat-2 | Missing `AI_API_KEY` | 503 safe "not configured" message; provider `fetch` never called |
-| T-Chat-3 | Mocked OpenAI response | System prompt includes blood-donation scope + healthcare-professional rule; reply always appends disclaimer |
+| T-Chat-3 | Mocked OpenAI response | System prompt includes blood-donation scope, no-diagnosis/emergency/private-internal-info rules + healthcare-professional rule; reply always appends disclaimer |
 | T-Chat-4 | Mocked Gemini response (`AIza…` key) | `x-goog-api-key` header (key not in URL); reply appends disclaimer |
-| T-Chat-5 | Provider HTTP 500 / network error | 503 safe "unavailable" message; key never leaked |
-| T-Chat-6 | 20 / 15 min per-IP budget | 21st POST → 429 standard envelope |
+| T-Chat-5 | Provider HTTP 500 / network error / malformed JSON / empty reply | 503 safe "unavailable" message; key never leaked |
+| T-Chat-6 | Provider timeout/abort | 503 safe "unavailable" message; key never leaked |
+| T-Chat-7 | 20 / 15 min per-IP budget | 21st POST → 429 standard envelope |
 
 ### Deployment smoke tests (manual, per [DEPLOYMENT.md](./DEPLOYMENT.md))
 

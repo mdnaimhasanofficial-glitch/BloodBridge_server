@@ -109,7 +109,7 @@ Volunteer home reuses `/dashboard/stats`; its All Donation Requests page uses `/
 
 | Method | URL | Auth | Purpose |
 |---|---|---|---|
-| POST | `/api/v1/chatbot` | public | Body: `{ message }`. Returns `{ reply }` — AI answer about blood donation, always with the "consult a healthcare professional" disclaimer appended. System prompt restricts scope. Rate limited 20 / 15 min. Returns 503 with a safe message when `AI_API_KEY` is missing or the provider fails. |
+| POST | `/api/v1/chatbot` | public | Body: `{ message }` (trimmed, 1–500 chars; unknown keys stripped). Stateless — no conversation history is stored. Returns `{ reply }` — AI answer about blood donation, always with the "consult a healthcare professional" disclaimer appended. System prompt restricts scope and blocks diagnosis, fabricated actions/availability, and disclosure of private/internal information. Rate limited 20 / 15 min per IP. Returns safe 503 when `AI_API_KEY` is missing, the provider fails/times out, or the response is malformed/empty. Provider: key starting with `AIza` → Google Gemini; any other key → OpenAI Chat Completions; optional `AI_MODEL` overrides the default model. |
 
 ---
 
