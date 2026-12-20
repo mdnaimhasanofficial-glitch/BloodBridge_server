@@ -2,7 +2,7 @@
 
 Goal: verify business rules and security where they actually live — the backend. Tooling kept minimal: **Node's built-in `node:test` + `supertest`** against an in-process `app` (no heavy framework, beginner-readable). Tests run against a **separate test database** (never production data).
 
-> Status: **T-Auth, profile (T-User-4), T-Don, donor-dashboard (T-Dash-Home), and rate-limit suites implemented and passing (83 tests, `npm test`)** — plus four integration workflows verified end-to-end against the running frontend (auth: register → login → JWT → `/me` → refresh → logout; profile: view → edit → save → refresh → email locked → cross-user guard; donations: create → persist → details → edit → accept → status transitions → 401/403/409 → public list; dashboard: login → dashboard fetch → profile summary → empty state → create → refetch → session refresh → persistence → 401/cross-donor isolation). Remaining suites (T-User admin/search, T-Pay, T-Dash-1 stats, T-Contact/Chat) land with their modules. Any test not run will be explicitly reported as not run.
+> Status: **T-Auth, profile (T-User-4), T-Don, donor-dashboard (T-Dash-Home), admin/volunteer dashboard (T-Admin + T-Volunteer), and rate-limit suites implemented and passing (109 tests, `npm test`)** — plus integration workflows verified end-to-end against the running frontend (auth: register → login → JWT → `/me` → refresh → logout; profile: view → edit → save → refresh → email locked → cross-user guard; donations: create → persist → details → edit → accept → status transitions → 401/403/409 → public list; dashboard: login → dashboard fetch → profile summary → empty state → create → refetch → session refresh → persistence → 401/cross-donor isolation). Remaining suites (T-Pay, T-Contact/Chat) land with their modules. Any test not run will be explicitly reported as not run.
 
 ## Test suites
 
@@ -75,6 +75,24 @@ The donor home has **no dedicated endpoint** ([API_ENDPOINTS.md](./API_ENDPOINTS
 | T-Dash-Home-7 | Valid JWT for a deleted user | 401 on both dashboard calls (missing DB record) |
 | T-Dash-Home-8 | `?limit=0` | 400 with `errors[].path: "limit"` |
 
+### T-Volunteer — Volunteer dashboard (implemented)
+
+Assignment §4.3: the volunteer home reuses the admin overview stats (`GET /dashboard/stats`), and the volunteer All Donation Requests page reads `GET /donations/all` and may only update status (`PATCH /donations/:id/status`). `tests/volunteer.test.js` pins the whole surface:
+
+| ID | Case | Expect |
+|---|---|---|
+| T-Vol-1 | `GET /dashboard/stats` with volunteer JWT | 200, exact `{ totalUsers, totalFunding, totalBloodDonationRequests }` |
+| T-Vol-2 | Same endpoint: no JWT / donor / blocked volunteer / admin | 401 / 403 / 403 / 200 |
+| T-Vol-3 | `GET /donations/all` as volunteer | 200, sees every user's request, `items + meta`, list matches collection count |
+| T-Vol-4 | `?status=` filter, `?page=&limit=`, page beyond end | filtered rows + count, 1-row page, empty `items: []` |
+| T-Vol-5 | `GET /donations/all` no JWT / donor / blocked volunteer | 401 / 403 / 403 |
+| T-Vol-6 | Volunteer `PATCH /:id/status` on `inprogress` → `done`, then again | 200 + DB updated, then 409 |
+| T-Vol-7 | Volunteer `PATCH /:id/status` on `pending` → `done` | 409 (no skipped transition) |
+| T-Vol-8 | Status update with bad id / unknown id / bad value | 404 / 404 / 400 |
+| T-Vol-9 | Volunteer edits or deletes someone else's request | 403, row unchanged |
+| T-Vol-10 | Volunteer hits admin-only user routes (`GET /users`, block, role) | 403, target user unchanged |
+| T-Vol-11 | Blocked volunteer updates status | 403 |
+
 ### T-Dash / T-Contact / T-Chat
 
 | ID | Case | Expect |
@@ -96,7 +114,7 @@ The donor home has **no dedicated endpoint** ([API_ENDPOINTS.md](./API_ENDPOINTS
 ## Running
 
 ```bash
-npm test          # node --test — runs tests/*.test.js (currently T-Auth + rate-limit)
+npm test          # node --test — runs tests/*.test.js (serial, shared BloodBridge_test DB)
 ```
 
 Rate-limit note: sign-up/sign-in share a 10 / 15 min per-IP budget that lives

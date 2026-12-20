@@ -86,6 +86,8 @@ Details: [PAYMENT_STRIPE.md](./PAYMENT_STRIPE.md).
 
 Donor home page needs no extra endpoint — it uses `/donations/mine?limit=3`.
 
+Volunteer home reuses `/dashboard/stats`; its All Donation Requests page uses `/donations/all` and may only `PATCH /donations/:id/status` (assignment §4.3, BUSINESS_LOGIC rules 13–14).
+
 ---
 
 ## Contact
