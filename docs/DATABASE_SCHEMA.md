@@ -20,7 +20,7 @@ Mongoose model registered as `mongoose.model("User", userSchema, "user")` — **
 | `status` | String | no | `active` | enum: `active` \| `blocked`. **`input: false`** — admin-only changes |
 | `createdAt` / `updatedAt` | Date | no | now | Better Auth core |
 
-**Indexes:** unique index on `email` (adapter); `{ bloodGroup: 1, district: 1, upazila: 1, status: 1 }` for donor search; `{ role: 1 }` for stats.
+**Indexes:** unique index on `email` (adapter); `{ bloodGroup: 1, district: 1, upazila: 1, status: 1 }` for donor search; `{ status: 1, role: 1, district: 1 }` and `{ status: 1, role: 1, upazila: 1 }` for location-only search; `{ role: 1 }` for stats.
 
 > Defaults for `role`/`status` are applied in Better Auth `databaseHooks.user.create.before` because the adapter inserts documents with the native driver (Mongoose schema defaults do not run).
 

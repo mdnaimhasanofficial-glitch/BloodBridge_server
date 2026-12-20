@@ -8,7 +8,7 @@ All rules below are enforced on the **backend**. The frontend may mirror them fo
 2. **Only admin can change roles** (make volunteer / make admin) **and block/unblock users.** No API can create an admin; admins are made by editing the database.
 3. **Blocked users cannot create donation requests** and cannot use protected write APIs (`POST /donations`, `PATCH /users/profile`, funding, accept, status changes) → 403.
 4. Admins **cannot block themselves** (prevents lockout).
-5. Donor search returns only `active` users with role `donor`/`volunteer` (admins excluded — administrative label, not a donor listing) and **never exposes emails** publicly.
+5. Donor search returns only `active` users with role `donor`/`volunteer` (admins and blocked excluded) and **never exposes emails, roles, or statuses**. No filters returns an empty list (never a full dump); results are newest first and capped at 50. Eligibility/availability is limited to the documented active account + role rule - no donor availability or cooldown field exists in the schema.
 
 ## Donation requests
 

@@ -30,7 +30,7 @@ Better Auth validates `email`, `password` (min length per Better Auth config), `
 | `updateProfileSchema` | `name?` (2–100), `image?` (URL), `bloodGroup?` (enum), `district?` (1–100), `upazila?` (1–100). **Strip: email, role, status.** |
 | `updateUserStatusSchema` | `status: ["active","blocked"]` (required) |
 | `updateUserRoleSchema` | `role: ["volunteer","admin"]` (required) — donor→volunteer, donor/volunteer→admin |
-| `searchQuerySchema` | `bloodGroup?` enum, `district?` string, `upazila?` string (at least one filter recommended; empty returns empty list) |
+| `searchQuerySchema` | `bloodGroup?` enum, `district?` string (1-100), `upazila?` string (1-100). All optional; no filters returns an empty list, never a full dump. Unknown keys stripped; invalid/empty/overlong values return 400. |
 | `listUsersQuerySchema` | `page?` int ≥1 default 1, `limit?` int 1–50 default 10, `status?` enum optional |
 
 ### Donations

@@ -43,7 +43,7 @@ Email verification and password-reset endpoints are intentionally **not enabled*
 | Method | URL | Auth | Purpose |
 |---|---|---|---|
 | PATCH | `/api/v1/users/profile` | user | Update own profile. Body (all optional): `name, image, bloodGroup, district, upazila`. **Never** `email`, `role`, `status`. |
-| GET | `/api/v1/users/search?bloodGroup=&district=&upazila=` | public | Donor search. Returns active users with role `donor` or `volunteer` (excludes admins and blocked). Fields: `id, name, image, bloodGroup, district, upazila, email`? — **no email** (public exposure). Returns `items`. |
+| GET | `/api/v1/users/search?bloodGroup=&district=&upazila=` | public | Donor search. Returns active users with role `donor` or `volunteer` (excludes admins and blocked). All filters optional; no filters returns empty `items`. Newest first, capped at 50 results. Fields: `id, name, image, bloodGroup, district, upazila` - never email, role, or status. Returns `items`. |
 | GET | `/api/v1/users?page=&limit=&status=` | admin | All users table. `status` filter: `active`/`blocked`. Fields: `id, name, email, image, role, status`. |
 | PATCH | `/api/v1/users/:id/status` | admin | Block/unblock. Body: `{ status: "active" \| "blocked" }`. Cannot block self. |
 | PATCH | `/api/v1/users/:id/role` | admin | Body: `{ role: "volunteer" \| "admin" }`. Make-volunteer (donor→volunteer) and make-admin (donor/volunteer→admin) actions. |

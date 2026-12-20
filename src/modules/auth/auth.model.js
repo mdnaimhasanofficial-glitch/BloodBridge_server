@@ -28,6 +28,8 @@ const userSchema = new mongoose.Schema(
 
 // Per docs/DATABASE_SCHEMA.md: donor search + role-based stats.
 userSchema.index({ bloodGroup: 1, district: 1, upazila: 1, status: 1 });
+userSchema.index({ status: 1, role: 1, district: 1 }); // district-only search
+userSchema.index({ status: 1, role: 1, upazila: 1 }); // upazila-only search
 userSchema.index({ role: 1 });
 
 export const User = mongoose.model("User", userSchema, "user");

@@ -57,7 +57,7 @@ Verified 2026-12-19: cookie-bearing `POST /api/auth/*` requests (jwt, sign-out, 
 
 ## Public data exposure
 
-- Public endpoints return minimal fields: public donation requests expose recipient/location/date only (no requester contact beyond what the details page intentionally shows to logged-in users); donor search **excludes emails**; user listings are admin-only.
+- Public endpoints return minimal fields: public donation requests expose recipient/location/date only (no requester contact beyond what the details page intentionally shows to logged-in users); donor search **excludes emails, roles, and statuses** and is limited to active donors/volunteers; no filters returns an empty list and broad searches are capped at 50 results; user listings are admin-only.
 - API responses never include: password hashes, session records, JWT secrets, `stripeSessionId`, internal notes.
 - Error messages are generic for 500s; stack traces are logged server-side only.
 

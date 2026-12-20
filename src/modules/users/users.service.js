@@ -6,6 +6,11 @@ const PROFILE_FIELDS = "name email image bloodGroup district upazila role status
 const ADMIN_LIST_FIELDS = "name email image role status";
 const DONOR_SEARCH_FIELDS = "name image bloodGroup district upazila";
 
+// Hard safety ceiling: search is a non-paginated public list
+// (API_RESPONSE_FORMAT.md), so a broad filter such as district-only must never
+// return an unbounded result set. Clients narrow the filters to see more.
+const MAX_SEARCH_RESULTS = 50;
+
 // Same shape as getMe (auth.service.js): `id` not `_id`, and `image` defaulted
 // first — Better Auth writes documents natively, so the key may be absent.
 const toProfile = (doc) => {
@@ -80,7 +85,12 @@ export const searchDonors = async ({ bloodGroup, district, upazila } = {}) => {
   if (district) filter.district = district;
   if (upazila) filter.upazila = upazila;
 
-  const docs = await User.find(filter).select(DONOR_SEARCH_FIELDS).lean();
+  // Newest-first deterministic order, bounded so broad filters stay safe.
+  const docs = await User.find(filter)
+    .select(DONOR_SEARCH_FIELDS)
+    .sort({ createdAt: -1, _id: -1 })
+    .limit(MAX_SEARCH_RESULTS)
+    .lean();
   return docs.map(toProfile);
 };
 
