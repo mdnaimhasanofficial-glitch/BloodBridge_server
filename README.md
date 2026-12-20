@@ -42,7 +42,7 @@ git clone https://github.com/mdnaimhasanofficial-glitch/BloodBridge_server.git
 cd BloodBridge_server
 npm install
 # create .env with: PORT, MONGO_URI, BETTER_AUTH_SECRET, BETTER_AUTH_URL, CLIENT_URL, NODE_ENV
-# optional for Phase 4/5: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, AI_API_KEY
+# optional for Phase 4/5: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, AI_API_KEY (key prefix AIza → Gemini, otherwise OpenAI), optional AI_MODEL
 npm run dev
 ```
 

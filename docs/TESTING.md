@@ -2,7 +2,7 @@
 
 Goal: verify business rules and security where they actually live — the backend. Tooling kept minimal: **Node's built-in `node:test` + `supertest`** against an in-process `app` (no heavy framework, beginner-readable). Tests run against a **separate test database** (never production data).
 
-> Status: **T-Auth, profile (T-User-4), T-Don, donor-dashboard (T-Dash-Home), admin/volunteer dashboard (T-Admin + T-Volunteer), and rate-limit suites implemented and passing (109 tests, `npm test`)** — plus integration workflows verified end-to-end against the running frontend (auth: register → login → JWT → `/me` → refresh → logout; profile: view → edit → save → refresh → email locked → cross-user guard; donations: create → persist → details → edit → accept → status transitions → 401/403/409 → public list; dashboard: login → dashboard fetch → profile summary → empty state → create → refetch → session refresh → persistence → 401/cross-donor isolation). Remaining suites (T-Pay, T-Contact/Chat) land with their modules. Any test not run will be explicitly reported as not run.
+> Status: **T-Auth, profile (T-User-4), T-Don, donor-dashboard (T-Dash-Home), admin/volunteer dashboard (T-Admin + T-Volunteer), contact and chatbot suites implemented and passing (119 tests, `npm test`)** — plus integration workflows verified end-to-end against the running frontend (auth: register → login → JWT → `/me` → refresh → logout; profile: view → edit → save → refresh → email locked → cross-user guard; donations: create → persist → details → edit → accept → status transitions → 401/403/409 → public list; dashboard: login → dashboard fetch → profile summary → empty state → create → refetch → session refresh → persistence → 401/cross-donor isolation; public website: home → search → public requests → `?group=` prefilter → contact → chatbot → 401 on private details → 404). Remaining suite (T-Pay) lands with its module. Any test not run will be explicitly reported as not run.
 
 ## Test suites
 
@@ -93,13 +93,30 @@ Assignment §4.3: the volunteer home reuses the admin overview stats (`GET /dash
 | T-Vol-10 | Volunteer hits admin-only user routes (`GET /users`, block, role) | 403, target user unchanged |
 | T-Vol-11 | Blocked volunteer updates status | 403 |
 
-### T-Dash / T-Contact / T-Chat
+### T-Dash (implemented in `tests/admin.test.js`)
 
 | ID | Case | Expect |
 |---|---|---|
 | T-Dash-1 | Stats as admin/volunteer; as donor | 200 / 403 |
-| T-Contact-1 | Valid contact message; invalid email | 201 / 400 |
-| T-Chat-1 | Question about donation eligibility | 200, reply contains medical disclaimer; empty message → 400 |
+
+### T-Contact — Contact form (implemented in `tests/contact.test.js`)
+
+| ID | Case | Expect |
+|---|---|---|
+| T-Contact-1 | Valid contact message; invalid email | 201 stored (unknown keys stripped); 400 with `errors[].path` |
+| T-Contact-2 | `GET /contact` as admin / donor / volunteer / blocked / guest | 200 newest-first `items`; 403 / 403 / 403 / 401 |
+| T-Contact-3 | 5 / 15 min per-IP budget | 6th POST → 429 standard envelope, nothing saved |
+
+### T-Chat — AI chatbot (implemented in `tests/chatbot.test.js`)
+
+| ID | Case | Expect |
+|---|---|---|
+| T-Chat-1 | Empty / >500-char message | 400 with `errors[].path: "message"` |
+| T-Chat-2 | Missing `AI_API_KEY` | 503 safe "not configured" message; provider `fetch` never called |
+| T-Chat-3 | Mocked OpenAI response | System prompt includes blood-donation scope + healthcare-professional rule; reply always appends disclaimer |
+| T-Chat-4 | Mocked Gemini response (`AIza…` key) | `x-goog-api-key` header (key not in URL); reply appends disclaimer |
+| T-Chat-5 | Provider HTTP 500 / network error | 503 safe "unavailable" message; key never leaked |
+| T-Chat-6 | 20 / 15 min per-IP budget | 21st POST → 429 standard envelope |
 
 ### Deployment smoke tests (manual, per [DEPLOYMENT.md](./DEPLOYMENT.md))
 
@@ -117,7 +134,8 @@ Assignment §4.3: the volunteer home reuses the admin overview stats (`GET /dash
 npm test          # node --test — runs tests/*.test.js (serial, shared BloodBridge_test DB)
 ```
 
-Rate-limit note: sign-up/sign-in share a 10 / 15 min per-IP budget that lives
-in process memory, so each suite file runs in its own process — the rate-limit
-suite burns its own budget and cannot affect the others. Restart the server (or
-wait out the window) if manual testing hits 429.
+Rate-limit note: sign-up/sign-in share a 10 / 15 min per-IP budget, contact
+form 5 / 15 min and chatbot 20 / 15 min; all live in process memory, so each
+suite file runs in its own process — each rate-limit suite burns its own budget
+and cannot affect the others. Restart the server (or wait out the window) if
+manual testing hits 429.

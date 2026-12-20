@@ -103,7 +103,7 @@ Volunteer home reuses `/dashboard/stats`; its All Donation Requests page uses `/
 
 | Method | URL | Auth | Purpose |
 |---|---|---|---|
-| POST | `/api/v1/chatbot` | public | Body: `{ message }`. Returns `{ reply }` — AI answer about blood donation, always with the "consult a healthcare professional" disclaimer appended. System prompt restricts scope. Rate limited. |
+| POST | `/api/v1/chatbot` | public | Body: `{ message }`. Returns `{ reply }` — AI answer about blood donation, always with the "consult a healthcare professional" disclaimer appended. System prompt restricts scope. Rate limited 20 / 15 min. Returns 503 with a safe message when `AI_API_KEY` is missing or the provider fails. |
 
 ---
 

@@ -15,14 +15,16 @@ export const errorHandler = (err, req, res, next) => {
 
   const statusCode = Number.isInteger(err.statusCode) ? err.statusCode : 500;
 
-  if (statusCode >= 500) {
+  // Unexpected 5xx failures are logged; expected 503s (unconfigured/unavailable
+  // provider) are marked `expose` so their safe message reaches the client.
+  if (statusCode >= 500 && !err.expose) {
     console.error(`[${statusCode}] ${req.method} ${req.originalUrl}`, err);
   }
 
   const body = {
     success: false,
     message:
-      statusCode < 500 && err.message
+      (statusCode < 500 || err.expose === true) && err.message
         ? err.message
         : "Internal server error",
   };
