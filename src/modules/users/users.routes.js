@@ -1,22 +1,61 @@
 import { Router } from "express";
 
 import { authenticate } from "../../middleware/auth.middleware.js";
-import { validate } from "../../middleware/validate.js";
-import { updateProfileSchema } from "./users.validation.js";
-import { updateProfileController } from "./users.controller.js";
+import authorize from "../../middleware/authorize.middleware.js";
+import { validate, validateQuery } from "../../middleware/validate.js";
+import {
+  updateProfileSchema,
+  searchQuerySchema,
+  listUsersQuerySchema,
+  updateUserStatusSchema,
+  updateUserRoleSchema,
+} from "./users.validation.js";
+import {
+  updateProfileController,
+  searchUsersController,
+  listUsersController,
+  updateUserStatusController,
+  updateUserRoleController,
+} from "./users.controller.js";
 
 const router = Router();
 
 /**
- * PATCH /api/v1/users/profile — own profile only (ROLE_PERMISSION_MATRIX):
- *   1. authenticate → 401 without/invalid JWT, 403 for blocked accounts
- *   2. validate      → 400 for bad values; strips email/role/status/id
- *   3. controller    → updates the row identified by req.user.id
+ * Users module (API_ENDPOINTS § Users, ROLE_PERMISSION_MATRIX rows 13–17):
+ *   GET  /users/search     public — active donors/volunteers, no emails
+ *   GET  /users            admin  — table with status filter + pagination
+ *   PATCH /users/:id/status admin — block/unblock (never self-block)
+ *   PATCH /users/:id/role  admin — donor→volunteer, donor/volunteer→admin
+ *   PATCH /users/profile   own    — the existing profile endpoint
  *
  * Reading the profile is GET /api/v1/auth/me (auth module) — no duplicate.
- * Donor search and admin user management are later rows of the users module
- * (GIT_COMMIT_PLAN row 12) and are not part of this endpoint.
+ * All role/status values are re-derived from the DB in authenticate/
+ * authorize; the body can only ever carry the validated field itself.
  */
+
+// Own profile (declared before /:id/* so the literal always wins).
 router.patch("/profile", authenticate, validate(updateProfileSchema), updateProfileController);
+
+// Public donor search — no authentication (matrix row 14).
+router.get("/search", validateQuery(searchQuerySchema), searchUsersController);
+
+// Admin table — admin only (matrix row 15).
+router.get("/", authenticate, authorize("admin"), validateQuery(listUsersQuerySchema), listUsersController);
+
+// Account status + role management — admin only (matrix rows 16–17).
+router.patch(
+  "/:id/status",
+  authenticate,
+  authorize("admin"),
+  validate(updateUserStatusSchema),
+  updateUserStatusController
+);
+router.patch(
+  "/:id/role",
+  authenticate,
+  authorize("admin"),
+  validate(updateUserRoleSchema),
+  updateUserRoleController
+);
 
 export default router;

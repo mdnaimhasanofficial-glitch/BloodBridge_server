@@ -242,6 +242,27 @@ test("GET /donations/mine: status filter + pagination", async () => {
   assert.equal(res.body.data.meta.limit, 1);
   assert.equal(res.body.data.meta.page, 1);
 
+  // The filter must really narrow: every pending row is returned, rows with
+  // other statuses are excluded even though they exist unfiltered.
+  const unfiltered = await request(app)
+    .get("/api/v1/donations/mine?limit=50")
+    .set(auth(ownerToken));
+  const expectedPending = unfiltered.body.data.items.filter(
+    (r) => r.status === "pending"
+  ).length;
+  const pendingOnly = await request(app)
+    .get("/api/v1/donations/mine?status=pending&limit=50")
+    .set(auth(ownerToken));
+  assert.equal(pendingOnly.body.data.meta.total, expectedPending);
+  assert.ok(pendingOnly.body.data.items.every((r) => r.status === "pending"));
+  const nonPending = unfiltered.body.data.items.find((r) => r.status !== "pending");
+  if (nonPending) {
+    assert.ok(
+      !pendingOnly.body.data.items.some((r) => r._id === nonPending._id),
+      "a non-pending request must not appear in ?status=pending"
+    );
+  }
+
   // newest first (T-Don-6)
   const all = await request(app)
     .get("/api/v1/donations/mine?limit=50")

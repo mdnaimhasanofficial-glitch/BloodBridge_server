@@ -46,14 +46,17 @@ export const listPublicRequests = async ({ bloodGroup, district } = {}) => {
   return items;
 };
 
-const listPage = async (filter, { page, limit }) => {
+const listPage = async (filter, { page, limit, status }) => {
+  // status is documented for /mine and /all (API_ENDPOINTS) — apply it to
+  // both the page slice and the total so meta matches what is returned.
+  const full = status ? { ...filter, status } : filter;
   const [items, total] = await Promise.all([
-    DonationRequest.find(filter)
+    DonationRequest.find(full)
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
       .lean(),
-    DonationRequest.countDocuments(filter),
+    DonationRequest.countDocuments(full),
   ]);
   return { items, meta: pageMeta(page, limit, total) };
 };

@@ -6,6 +6,7 @@ import { authHandler } from "./src/config/better-auth.js";
 import authRoutes from "./src/modules/auth/auth.routes.js";
 import usersRoutes from "./src/modules/users/users.routes.js";
 import donationsRoutes from "./src/modules/donations/donations.routes.js";
+import dashboardRoutes from "./src/modules/dashboard/dashboard.routes.js";
 import { errorHandler, notFound } from "./src/middleware/error.middleware.js";
 
 const app = express();
@@ -56,6 +57,7 @@ app.get("/api/v1/health", (req, res) => {
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/users", usersRoutes);
 app.use("/api/v1/donations", donationsRoutes);
+app.use("/api/v1/dashboard", dashboardRoutes);
 
 app.get("/", (req, res) => {
   res.send("Your server is work fine!");
