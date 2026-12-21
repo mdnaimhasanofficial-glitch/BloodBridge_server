@@ -53,7 +53,7 @@
 ## Security rules
 
 - `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` live only in server env vars.
-- Frontend holds only `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` (and does not even need it — Checkout is server-created and redirected).
+- No Stripe key is required in the frontend: Checkout is server-created and the browser is redirected to the returned URL (`NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` is unused).
 - Webhook route uses raw body parsing, mounted **before** `express.json()`.
 - Only active authenticated users can create sessions; amount is re-validated server-side.
 

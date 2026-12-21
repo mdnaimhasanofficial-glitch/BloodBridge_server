@@ -12,7 +12,7 @@
    - Start: `npm start`
    - Env vars (from [ENVIRONMENT_VARIABLES.md](./ENVIRONMENT_VARIABLES.md)): `PORT`, `MONGO_URI`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` (= live server URL), `CLIENT_URL` (= live frontend URL), `NODE_ENV=production`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `AI_API_KEY`.
 3. **CORS:** `CLIENT_URL` must exactly match the frontend origin (no trailing slash). Backend responds to preflight with credentials allowed.
-4. **Frontend env (Vercel):** `NEXT_PUBLIC_API_URL=<live>/api/v1`, `NEXT_PUBLIC_SERVER_URL=<live>`, plus public Stripe/ImageBB keys.
+4. **Frontend env (Vercel):** `NEXT_PUBLIC_API_URL=<live backend origin>` (no `/api/v1` suffix), `NEXT_PUBLIC_SITE_URL=<live frontend origin>`, and optionally `NEXT_PUBLIC_IMGBB_KEY`. No Stripe key is needed in the frontend (Checkout is server-created and redirected).
 5. **Stripe webhook:** dashboard → Webhooks → add endpoint `<live>/api/v1/funding/webhook` for test events `checkout.session.completed`, `checkout.session.expired`, `payment_intent.failed`; put signing secret in `STRIPE_WEBHOOK_SECRET`.
    - Reminder: test-mode only — see [PAYMENT_STRIPE.md](./PAYMENT_STRIPE.md) (Bangladesh limitation).
 

@@ -77,9 +77,9 @@ Client (Next.js)
 
 ## Frontend ↔ backend communication
 
-- Frontend calls `NEXT_PUBLIC_API_URL` (e.g. `https://bloodbridge-server.onrender.com/api/v1`).
+- Frontend calls `NEXT_PUBLIC_API_URL` — the backend **origin** (e.g. `https://bloodbridge-server.onrender.com`) — and appends `/api/auth/*` or `/api/v1/*` itself.
 - **Better Auth endpoints** (`/api/auth/*`): used by `authClient` with `credentials: "include"` (session cookie, `SameSite=None; Secure` in production, cross-origin).
-- **Custom APIs** (`/api/v1/*`): protected routes use `Authorization: Bearer <jwt>` where the JWT comes from Better Auth's JWT plugin (`authClient.jwt.getToken()`), verified by Express.
+- **Custom APIs** (`/api/v1/*`): protected routes use `Authorization: Bearer <jwt>` where the JWT is exchanged via `POST /api/auth/jwt` (session-cookie authenticated; see [AUTHENTICATION_FLOW.md](./AUTHENTICATION_FLOW.md)) and verified by Express.
 - CORS: explicit origin list (`CLIENT_URL`), `credentials: true`. No wildcard in production.
 - Payment: frontend only ever receives a Stripe Checkout **URL** from `POST /funding/create-session`; payment status is decided server-side (webhook), never by the frontend.
 

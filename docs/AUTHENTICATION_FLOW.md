@@ -24,7 +24,7 @@ Stack: **Better Auth + MongoDB Adapter** (sessions, passwords) + **JWT (HS256)**
 
 1. `authClient.signIn.email({ email, password })` → `POST /api/auth/sign-in/email`.
 2. Better Auth verifies the password hash, creates a session, sets an **httpOnly session cookie**.
-3. The frontend `authClient` (configured with `fetch: { credentials: "include" }`) persists the session — this is what keeps private routes alive after a page reload (assignment deployment rule).
+3. The frontend `authClient` (configured with `fetchOptions: { credentials: "include" }`) persists the session — this is what keeps private routes alive after a page reload (assignment deployment rule).
 4. Blocked users: Better Auth login succeeds structurally, but **every protected `/api/v1` call then fails with 403** because `authenticate` checks `status` from the DB. The single exception is `GET /api/v1/auth/me`, which is allowed for blocked users so the frontend can read `status: "blocked"` and hide the dashboard (ROLE_PERMISSION_MATRIX footnote 4).
 
 ## Logout
