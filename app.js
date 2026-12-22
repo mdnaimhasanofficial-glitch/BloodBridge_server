@@ -3,6 +3,7 @@ import cors from "cors";
 import { rateLimit } from "express-rate-limit";
 
 import { authHandler } from "./src/config/better-auth.js";
+import { isProductionRuntime } from "./src/config/runtime.js";
 import authRoutes from "./src/modules/auth/auth.routes.js";
 import usersRoutes from "./src/modules/users/users.routes.js";
 import donationsRoutes from "./src/modules/donations/donations.routes.js";
@@ -15,16 +16,17 @@ import { webhookController as fundingWebhookController } from "./src/modules/fun
 import { errorHandler, notFound } from "./src/middleware/error.middleware.js";
 
 const app = express();
+const isProduction = isProductionRuntime();
 
 // Behind Render's proxy in production — required so rate limiting sees real client IPs.
-if (process.env.NODE_ENV === "production") {
+if (isProduction) {
   app.set("trust proxy", 1);
 }
 
 // Explicit origin whitelist + credentials — never a wildcard (SECURITY.md).
 // Localhost is a development convenience only; production allows CLIENT_URL.
 const devOrigins =
-  process.env.NODE_ENV === "production" ? [] : ["https://blood-bridge-client-eight.vercel.app"];
+  isProduction ? [] : ["https://blood-bridge-client-eight.vercel.app"];
 const allowedOrigins = [
   ...new Set([process.env.CLIENT_URL, ...devOrigins].filter(Boolean)),
 ];

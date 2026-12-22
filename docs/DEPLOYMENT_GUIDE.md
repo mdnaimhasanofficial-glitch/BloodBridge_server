@@ -186,9 +186,19 @@ Rules:
 - Better Auth `trustedOrigins` also uses `CLIENT_URL`, so stale origins cause
   auth/CSRF and CORS failures.
 - Session cookies are configured for production as
-  `HttpOnly; Secure; SameSite=None; Path=/` so credentialed cross-site requests
-  between Vercel and Render work. In local development they remain
-  `HttpOnly; SameSite=Lax` over HTTP.
+  `HttpOnly; Secure; SameSite=None; Path=/` (with the `__Secure-` cookie-name
+  prefix) so credentialed cross-site requests between Vercel and Render work.
+  In local development they remain `HttpOnly; SameSite=Lax` over HTTP.
+- **Common pitfall:** `NODE_ENV` should be `production` on Render. If it is
+  missing, misspelled, or set to `development` (for example copied from a local
+  `.env`), the backend now treats Render's `RENDER=true` as production, so
+  secure cross-site cookies and strict CORS remain enabled. Still set
+  `NODE_ENV=production` on Render for Express/Node production defaults.
+- **Verify cookies after deploy:** in browser DevTools → Application → Cookies
+  for the Render origin, the session cookie must be named
+  `__Secure-better-auth.session_token` and show `Secure` + `SameSite=None`.
+  A `POST /api/auth/sign-out` request with the frontend `Origin` also returns
+  those attributes in `Set-Cookie`.
 - If you add a custom frontend domain, update `CLIENT_URL` and redeploy the
   backend; if you keep the Vercel domain as well, choose one canonical origin
   (the code expects a single `CLIENT_URL`).

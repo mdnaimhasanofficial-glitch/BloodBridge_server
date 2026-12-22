@@ -15,7 +15,7 @@ belong in this file or in Git.** Values shown are placeholders/examples only.
 | Variable | Purpose | Secret? | Required? | Production notes |
 |---|---|---|---|---|
 | `PORT` | TCP port the HTTP server listens on | No | Optional | Render injects `PORT` automatically. Local default in code is `4000`; the local `.env` usually sets `5000`. Do not hardcode a port in production; read from the platform. |
-| `NODE_ENV` | Runtime mode | No | Required (production) | Set to `production` on Render. Enables strict CORS (no localhost), `trust proxy`, HTTPS-only origin validation, and `Secure; SameSite=None` Better Auth cookies. |
+| `NODE_ENV` | Runtime mode | No | Required (production) | Set to the exact lowercase value `production` on Render. Never copy `NODE_ENV=development` from a local `.env`/`.env.example`. The backend also treats Render's `RENDER=true` as production, so secure cross-site cookies, strict CORS, and `trust proxy` stay enabled even if `NODE_ENV` is wrong — but set it correctly for Express/Node defaults. Symptom when cookies are misconfigured: login appears to succeed but profile loading fails with `Signed in, but your profile could not be loaded`. |
 | `MONGO_URI` | MongoDB connection string, including database name and credentials | **Yes** | Required | Use a MongoDB Atlas cluster + dedicated database user. URL-encode special characters in the password. Never commit or expose it. |
 | `BETTER_AUTH_SECRET` | Signs Better Auth sessions and the HS256 API JWT (one shared secret) | **Yes** | Required | Must be at least 32 characters in production; generate a 64-char hex value with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Rotating it invalidates sessions/JWTs. |
 | `BETTER_AUTH_URL` | Public backend origin used by Better Auth | No | Required | Example: `https://bloodbridge-server.onrender.com`. Origin only, `https://`, **no trailing slash/path**. Must match the Render service URL (or custom backend domain). |
@@ -50,7 +50,9 @@ secret**. Never place database, auth, Stripe secret, SMTP, or AI keys here.
 
 ## Environment checklist
 
-- [ ] `NODE_ENV=production` on Render.
+- `NODE_ENV=production` on Render — verify the exact value in Render → Environment; delete any `NODE_ENV=development` copied from local `.env`.
+  Production mode is also auto-detected from Render's `RENDER=true`, which would otherwise prevent wrong `NODE_ENV` values from breaking secure cross-site login.
+  To verify, send a sign-out request with the frontend `Origin` and check that `Set-Cookie` uses the `__Secure-better-auth.session_token` name with `Secure; SameSite=None` (not `SameSite=Lax`).
 - [ ] `MONGO_URI` points to the intended production Atlas database; DB user has least privilege.
 - [ ] `BETTER_AUTH_SECRET` is unique, random, at least 32 characters, and not shared with dev.
 - [ ] `BETTER_AUTH_URL` and `CLIENT_URL` are exact HTTPS origins with no trailing slash.

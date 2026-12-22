@@ -6,6 +6,8 @@ import mongoose from "mongoose";
 import jwt from "jsonwebtoken";
 import { z } from "zod";
 
+import { isProductionRuntime } from "./runtime.js";
+
 const bloodGroups = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
 /**
@@ -59,7 +61,7 @@ export function getAuth() {
   const db = mongoose.connection.db;
   if (!client || !db) throw new Error("MongoDB is not connected yet");
 
-  const isProduction = process.env.NODE_ENV === "production";
+  const isProduction = isProductionRuntime();
 
   authInstance = betterAuth({
     baseURL: process.env.BETTER_AUTH_URL || undefined,

@@ -11,6 +11,7 @@ import request from "supertest";
 import mongoose from "mongoose";
 
 import { connectDB } from "../src/config/db.js";
+import { isProductionRuntime } from "../src/config/runtime.js";
 import { validateEnvironment } from "../src/config/validate-env.js";
 
 afterEach(() => {
@@ -49,6 +50,47 @@ test("validateEnvironment enforces HTTPS origins and strong secret in production
 
   const valid = validateEnvironment({
     NODE_ENV: "production",
+    MONGO_URI: "mongodb+srv://example",
+    BETTER_AUTH_SECRET: "x".repeat(64),
+    BETTER_AUTH_URL: "https://api.example.com",
+    CLIENT_URL: "https://app.example.com",
+  });
+  assert.deepEqual(valid, []);
+});
+
+test("isProductionRuntime treats Render and NODE_ENV=production as production", () => {
+  assert.equal(isProductionRuntime({ NODE_ENV: "production" }), true);
+  assert.equal(
+    isProductionRuntime({ NODE_ENV: "development", RENDER: "true" }),
+    true
+  );
+  assert.equal(isProductionRuntime({ NODE_ENV: "development" }), false);
+  assert.equal(
+    isProductionRuntime({
+      NODE_ENV: "development",
+      BETTER_AUTH_URL: "https://api.example.com",
+      CLIENT_URL: "https://app.example.com",
+    }),
+    false
+  );
+});
+
+test("validateEnvironment enforces production rules on Render even when NODE_ENV is wrong", () => {
+  const errors = validateEnvironment({
+    NODE_ENV: "development",
+    RENDER: "true",
+    MONGO_URI: "mongodb://example",
+    BETTER_AUTH_SECRET: "short",
+    BETTER_AUTH_URL: "http://api.example.com",
+    CLIENT_URL: "http://localhost:3000",
+  });
+  assert.ok(errors.some((message) => /BETTER_AUTH_SECRET/.test(message)));
+  assert.ok(errors.some((message) => /BETTER_AUTH_URL must use https/.test(message)));
+  assert.ok(errors.some((message) => /CLIENT_URL must use https/.test(message)));
+
+  const valid = validateEnvironment({
+    NODE_ENV: "development",
+    RENDER: "true",
     MONGO_URI: "mongodb+srv://example",
     BETTER_AUTH_SECRET: "x".repeat(64),
     BETTER_AUTH_URL: "https://api.example.com",

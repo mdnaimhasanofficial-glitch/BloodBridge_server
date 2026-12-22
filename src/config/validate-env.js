@@ -1,3 +1,5 @@
+import { isProductionRuntime } from "./runtime.js";
+
 /**
  * Fail-fast environment validation for production boot.
  * Only variable names are reported — never values/secrets.
@@ -22,7 +24,7 @@ export function validateEnvironment(env = process.env) {
     errors.push(`Missing required environment variables: ${missing.join(", ")}`);
   }
 
-  if (env.NODE_ENV === "production") {
+  if (isProductionRuntime(env)) {
     const secret = valueOf("BETTER_AUTH_SECRET");
     if (secret && secret.length < 32) {
       errors.push(
