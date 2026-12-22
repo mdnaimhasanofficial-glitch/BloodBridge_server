@@ -37,7 +37,7 @@ Better Auth validates `email`, `password` (min length per Better Auth config), `
 
 | Schema | Fields |
 |---|---|
-| `createDonationSchema` | `recipientName` (2–100, req), `recipientDistrict` (req), `recipientUpazila` (req), `hospitalName` (2–150, req), `fullAddress` (3–200, req), `bloodGroup` (enum, req), `donationDate` (`YYYY-MM-DD`, req), `donationTime` (`HH:mm`, req), `requestMessage` (10–1000, req). **Strip: status, donorId, requesterId/Name/Email** (server-set). |
+| `createDonationSchema` | `recipientName` (2–100, req), `recipientDistrict` (req), `recipientUpazila` (req), `hospitalName` (2–150, req), `fullAddress` (3–200, req), `bloodGroup` (enum, req), `donationDate` (`YYYY-MM-DD`, valid calendar date, req), `donationTime` (`HH:mm`, req), `requestMessage` (10–1000, req). **Strip: status, donorId, requesterId/Name/Email** (server-set). |
 | `updateDonationSchema` | Same fields, all optional; same stripping; status unchanged. |
 | `donationStatusSchema` | `status: ["done","canceled"]` (req) — `pending`/`inprogress` not accepted here (inprogress comes from accept). |
 | `listDonationsQuerySchema` | `page?`, `limit?` (1–50, default 10), `status?` (full enum, optional) |

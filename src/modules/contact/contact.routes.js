@@ -12,7 +12,7 @@ import {
 const router = Router();
 
 /**
- * Contact (API_ENDPOINTS.md § Contact, ROLE_PERMISSION_MATRIX):
+ *    Contact (API_ENDPOINTS.md § Contact, ROLE_PERMISSION_MATRIX):
  *   POST /api/v1/contact  public (rate limited 5 / 15 min in app.js)
  *   GET  /api/v1/contact  admin
  */

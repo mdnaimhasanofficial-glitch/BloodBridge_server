@@ -59,9 +59,23 @@ export function getAuth() {
   const db = mongoose.connection.db;
   if (!client || !db) throw new Error("MongoDB is not connected yet");
 
+  const isProduction = process.env.NODE_ENV === "production";
+
   authInstance = betterAuth({
+    baseURL: process.env.BETTER_AUTH_URL || undefined,
     database: mongodbAdapter(db, { client }),
     trustedOrigins: [process.env.CLIENT_URL].filter(Boolean),
+    advanced: {
+      // Production frontend (Vercel) and backend (Render) are separate sites,
+      // so session cookies must be sent on cross-site credentialed requests.
+      useSecureCookies: isProduction,
+      defaultCookieAttributes: {
+        httpOnly: true,
+        sameSite: isProduction ? "none" : "lax",
+        secure: isProduction,
+        path: "/",
+      },
+    },
     emailAndPassword: { enabled: true, requireEmailVerification: false },
     user: {
       additionalFields: {

@@ -2,7 +2,7 @@
 
 Goal: verify business rules and security where they actually live — the backend. Tooling kept minimal: **Node's built-in `node:test` + `supertest`** against an in-process `app` (no heavy framework, beginner-readable). Tests run against a **separate test database** (never production data).
 
-> Status: **T-Auth, profile (T-User-4), T-Search (T-Search-1), T-Don, donor-dashboard (T-Dash-Home), admin/volunteer dashboard (T-Admin + T-Volunteer), contact, chatbot and funding (T-Pay) suites implemented and passing (147 tests, `npm test`)** — plus integration workflows verified end-to-end against the running frontend (auth: register -> login -> JWT -> `/me` -> refresh -> logout; profile: view -> edit -> save -> refresh -> email locked -> cross-user guard; search: initial empty state -> blood group/district/upazila search -> results -> filter reset -> empty state -> error retry -> refresh resets; donations: create -> persist -> details -> edit -> accept -> status transitions -> 401/403/409 -> public list; dashboard: login -> dashboard fetch -> profile summary -> empty state -> create -> refetch -> session refresh -> persistence -> 401/cross-donor isolation; public website: home -> search -> public requests -> `?group=` prefilter -> contact -> chatbot -> 401 on private details -> 404). Funding's live Stripe test-key checkout-session creation was also verified against Stripe test mode (pending fund stored, Checkout URL returned, test session expired and cleaned up); signed webhook flows are covered with Stripe-generated test signatures. A real test-card payment E2E requires `STRIPE_WEBHOOK_SECRET` and is reported as not run when that secret is absent. Any test not run will be explicitly reported as not run. Chatbot UI/backend integration was verified live against the running app for validation, free-text/suggestion submission, duplicate-submit locking, the real unconfigured-provider 503 error with retry, and refresh reset; a live provider-generated reply was **not run** because `AI_API_KEY` is unset locally (provider success/failure/timeout paths are covered with mocked `fetch` in `tests/chatbot.test.js`).
+> Status: **T-Auth, profile (T-User-4), T-Search (T-Search-1), T-Don, donor-dashboard (T-Dash-Home), admin/volunteer dashboard (T-Admin + T-Volunteer), contact, chatbot, funding (T-Pay), public homepage stats and production env-validation suites implemented and passing (158 tests, `npm test`)** — plus integration workflows verified end-to-end against the running frontend (auth: register -> login -> JWT -> `/me` -> refresh -> logout; profile: view -> edit -> save -> refresh -> email locked -> cross-user guard; search: initial empty state -> blood group/district/upazila search -> results -> filter reset -> empty state -> error retry -> refresh resets; donations: create -> persist -> details -> edit -> accept -> status transitions -> 401/403/409 -> public list; dashboard: login -> dashboard fetch -> profile summary -> empty state -> create -> refetch -> session refresh -> persistence -> 401/cross-donor isolation; public website: home -> search -> public requests -> `?group=` prefilter -> contact -> chatbot -> 401 on private details -> 404). Funding's live Stripe test-key checkout-session creation was also verified against Stripe test mode (pending fund stored, Checkout URL returned, test session expired and cleaned up); signed webhook flows are covered with Stripe-generated test signatures. A real test-card payment E2E requires `STRIPE_WEBHOOK_SECRET` and is reported as not run when that secret is absent. Any test not run will be explicitly reported as not run. Chatbot UI/backend integration and real Google Gemini provider replies (English, Bangla, prompt-injection refusal, validation, loading/error/retry states, and consecutive-message history) were verified live against the running app; provider failure/timeout paths are covered with mocked `fetch` in `tests/chatbot.test.js`.
 
 ## Test suites
 
@@ -35,7 +35,9 @@ Goal: verify business rules and security where they actually live — the backen
 | T-Don-9 | Volunteer edits/deletes someone else's request | 403; volunteer updates status inprogress→done | 200 |
 | T-Don-10 | `GET /donations/public` | only `pending`, no donor/phone leakage |
 
-> **Implemented:** all T-Don rows run in `tests/donations.test.js` — create 201 (server-forced `pending`, body-supplied `status`/`requester*`/`donorId` stripped) · missing/invalid fields → 400 with `errors[].path` (enum, location, date/time ranges, message length) · missing/expired JWT → 401, blocked → 403 on every write · accept: self → 403, second → 409, **two concurrent accepts → exactly one 200** · transitions: `pending → done` → 409 (admin included), after `done` → 409 · edit: owner pending → 200, non-owner/volunteer → 403, admin → 200, after accept → 409 · delete: stranger → 403, owner/admin → 200 then 404 · lists: own rows only, `createdAt` desc, page/limit/status meta + `page=2` slice, admin `/all` sees all requesters, donor `/all` → 403 · public: no auth, pending only, exact 7-field projection, `bloodGroup`/`district` filters, bad enum → 400 · details: full request, donor contact only while `inprogress`, invalid/unknown id → 404.
+> **Implemented:** all T-Don rows run in `tests/donations.test.js` — create 201 (server-forced `pending`, body-supplied `status`/`requester*`/`donorId` stripped) · missing/invalid fields → 400 with `errors[].path` (enum, location, date/time ranges, impossible calendar dates such as `2026-02-31`, message length) · missing/expired JWT → 401, blocked → 403 on every write · accept: self → 403, second → 409, **two concurrent accepts → exactly one 200** · transitions: `pending → done` → 409 (admin included), after `done` → 409 · edit: owner pending → 200, non-owner/volunteer → 403, admin → 200, after accept → 409 · delete: stranger → 403, owner/admin → 200 then 404 · lists: own rows only, `createdAt` desc, page/limit/status meta + `page=2` slice, admin `/all` sees all requesters, donor `/all` → 403 · public: no auth, pending only, exact 7-field projection, `bloodGroup`/`district` filters, bad enum → 400 · details: full request, donor contact only while `inprogress`, invalid/unknown id → 404.
+
+> **Audit regressions (`tests/audit.test.js`):** `connectDB()` rethrows MongoDB connection errors so `server.js` fails fast; production CORS allows only `CLIENT_URL` and rejects `http://localhost:3000` while non-production keeps localhost for development; `validateEnvironment()` reports missing required variable names and enforces HTTPS origins + a 32+ char secret in production.
 
 ### T-User — User management
 
@@ -101,25 +103,36 @@ Assignment §4.3: the volunteer home reuses the admin overview stats (`GET /dash
 |---|---|---|
 | T-Dash-1 | Stats as admin/volunteer; as donor | 200 / 403 |
 
-### T-Contact — Contact form (implemented in `tests/contact.test.js`)
+### T-Stats — Public homepage statistics (implemented in `tests/stats.test.js`)
+
+| ID | Case | Expect |
+|---|---|---|
+| T-Stats-1 | `GET /api/v1/stats/public` without auth | 200 standard envelope, `Cache-Control: no-store`, exact aggregate keys incl. all 8 blood groups, no PII |
+| T-Stats-2 | Add active donors/volunteers, blocked/admin accounts and pending/inprogress/done requests | Counts update live; only active donors/volunteers counted; admin/blocked excluded; status totals and completion rate recomputed |
+
+### T-Contact — Contact form (implemented in `tests/contact.test.js` and `tests/contact-email.test.js`)
 
 | ID | Case | Expect |
 |---|---|---|
 | T-Contact-1 | Valid contact message; invalid email | 201 stored (unknown keys stripped); 400 with `errors[].path` |
 | T-Contact-2 | `GET /contact` as admin / donor / volunteer / blocked / guest | 200 newest-first `items`; 403 / 403 / 403 / 401 |
 | T-Contact-3 | 5 / 15 min per-IP budget | 6th POST → 429 standard envelope, nothing saved |
+| T-Contact-4 | SMTP not configured | Message still stored (201); notification skipped gracefully |
+| T-Contact-5 | SMTP configured (mocked transport) | Email sent to `CONTACT_EMAIL_TO` (default `mdnaimhasan.official@gmail.com`), sender as Reply-To, name/message included; message stored |
 
 ### T-Chat — AI chatbot (implemented in `tests/chatbot.test.js`)
 
 | ID | Case | Expect |
 |---|---|---|
-| T-Chat-1 | Empty / >500-char message; unknown keys (`role`, `systemPrompt`) | 400 with `errors[].path: "message"`; extra keys stripped and never forwarded to provider |
-| T-Chat-2 | Missing `AI_API_KEY` | 503 safe "not configured" message; provider `fetch` never called |
-| T-Chat-3 | Mocked OpenAI response | System prompt includes blood-donation scope, no-diagnosis/emergency/private-internal-info rules + healthcare-professional rule; reply always appends disclaimer |
+| T-Chat-1 | Empty / >500-char message / missing message; unknown keys (`role`, `systemPrompt`) | 400 with `errors[].path: "message"`; extra keys stripped and never forwarded to provider |
+| T-Chat-2 | No AI key (`AI_API_KEY` / `BLOODBRIDGE_GIMINI_API` absent) | 503 safe "not configured" message; provider `fetch` never called |
+| T-Chat-3 | Mocked OpenAI response | System prompt includes BloodBridge/donation scope, no-diagnosis/emergency/private-internal-info rules + healthcare-professional rule; reply always appends disclaimer |
 | T-Chat-4 | Mocked Gemini response (`AIza…` key) | `x-goog-api-key` header (key not in URL); reply appends disclaimer |
 | T-Chat-5 | Provider HTTP 500 / network error / malformed JSON / empty reply | 503 safe "unavailable" message; key never leaked |
 | T-Chat-6 | Provider timeout/abort | 503 safe "unavailable" message; key never leaked |
 | T-Chat-7 | 20 / 15 min per-IP budget | 21st POST → 429 standard envelope |
+| T-Chat-8 | `BLOODBRIDGE_GIMINI_API` + default Gemini model, Bangla message | Gemini REST call with `gemini-3.5-flash-lite`, platform-aware prompt, Bangla reply + disclaimer |
+| T-Chat-9 | Malformed JSON request body | Safe 400 `{ success:false, message:"Invalid JSON body" }` |
 
 ### Deployment smoke tests (manual, per [DEPLOYMENT.md](./DEPLOYMENT.md))
 

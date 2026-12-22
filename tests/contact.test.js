@@ -56,8 +56,25 @@ let adminToken;
 let donorToken;
 let volunteerToken;
 let blockedToken;
+let savedMailEnv;
+
+const MAIL_ENV_KEYS = [
+  "SMTP_HOST",
+  "SMTP_PORT",
+  "SMTP_SECURE",
+  "SMTP_USER",
+  "SMTP_PASS",
+  "CONTACT_EMAIL_TO",
+];
 
 before(async () => {
+  // Never make real SMTP calls from API tests; email behavior is covered with
+  // a mocked transport in tests/contact-email.test.js.
+  savedMailEnv = Object.fromEntries(
+    MAIL_ENV_KEYS.map((key) => [key, process.env[key]])
+  );
+  for (const key of MAIL_ENV_KEYS) delete process.env[key];
+
   await mongoose.connect(process.env.MONGO_URI, { dbName: "BloodBridge_test" });
 
   admin = await createUser("Contact Admin", `ctadmin-${runId}@test.local`, {
@@ -78,6 +95,10 @@ before(async () => {
 });
 
 after(async () => {
+  for (const key of MAIL_ENV_KEYS) {
+    if (savedMailEnv[key] === undefined) delete process.env[key];
+    else process.env[key] = savedMailEnv[key];
+  }
   await mongoose.disconnect();
 });
 

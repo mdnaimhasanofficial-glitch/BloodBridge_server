@@ -1,15 +1,5 @@
-import { Router } from "express";
-
-import { validate } from "../../middleware/validate.js";
-import { chatbotSchema } from "./chatbot.validation.js";
-import { chatbotController } from "./chatbot.controller.js";
-
-const router = Router();
-
 /**
- * Chatbot (API_ENDPOINTS.md § Chatbot, ROLE_PERMISSION_MATRIX):
- *   POST /api/v1/chatbot  public (rate limited 20 / 15 min in app.js)
+ * Entry point mounted by app.js at /api/v1/chatbot.
+ * The shared router implementation lives in ../chat/chat.routes.js.
  */
-router.post("/", validate(chatbotSchema), chatbotController);
-
-export default router;
+export { default, chatRouter } from "../chat/chat.routes.js";

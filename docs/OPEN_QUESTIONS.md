@@ -26,7 +26,7 @@ Unresolved decisions and conflicts. **Nothing here is treated as approved.**
 - **Source (assignment §11):** "AI-powered chatbot" — no provider specified. Backend needs one API key.
 - **Impact:** env var name and cost. Options: OpenAI (`gpt-4o-mini`-class), Google Gemini (free tier), or a local rule-based fallback.
 - **Proposed:** single `AI_API_KEY` env var, provider chosen by what key you can provide; implementation behind one small service function so the provider is swappable.
-- **Status:** endpoint implemented (`src/modules/chatbot/`) — a key starting with `AIza` routes to Google Gemini, any other key to OpenAI Chat Completions, optional `AI_MODEL` overrides the default model. **Still needs a real key in `.env`**; without one the API returns an honest 503 (never a fabricated answer).
+- **Status:** endpoint implemented (`src/modules/chatbot/` + route in `src/modules/chat/`). The local workspace uses `BLOODBRIDGE_GIMINI_API` with optional `GEMINI_AI_MODEL` (default `gemini-3.5-flash-lite`); the legacy `AI_API_KEY` alias routes `AIza…` keys to Google Gemini and other keys to OpenAI Chat Completions, with optional `AI_MODEL`. Google Gemini live replies are verified end-to-end; without any key the API returns an honest 503 (never a fabricated answer).
 
 ### Q4 — Editing a donation request after acceptance
 

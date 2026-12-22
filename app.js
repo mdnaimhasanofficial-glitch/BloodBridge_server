@@ -10,6 +10,7 @@ import dashboardRoutes from "./src/modules/dashboard/dashboard.routes.js";
 import contactRoutes from "./src/modules/contact/contact.routes.js";
 import chatbotRoutes from "./src/modules/chatbot/chatbot.routes.js";
 import fundingRoutes from "./src/modules/funding/funding.routes.js";
+import statsRoutes from "./src/modules/stats/stats.routes.js";
 import { webhookController as fundingWebhookController } from "./src/modules/funding/funding.controller.js";
 import { errorHandler, notFound } from "./src/middleware/error.middleware.js";
 
@@ -21,7 +22,12 @@ if (process.env.NODE_ENV === "production") {
 }
 
 // Explicit origin whitelist + credentials — never a wildcard (SECURITY.md).
-const allowedOrigins = [process.env.CLIENT_URL, "http://localhost:3000"].filter(Boolean);
+// Localhost is a development convenience only; production allows CLIENT_URL.
+const devOrigins =
+  process.env.NODE_ENV === "production" ? [] : ["http://localhost:3000"];
+const allowedOrigins = [
+  ...new Set([process.env.CLIENT_URL, ...devOrigins].filter(Boolean)),
+];
 app.use(cors({ origin: allowedOrigins, credentials: true }));
 
 // Rate limit sign-up/sign-in only: 10 requests / 15 min per IP (SECURITY.md).
@@ -116,6 +122,7 @@ app.use("/api/v1/dashboard", dashboardRoutes);
 app.use("/api/v1/contact", contactRoutes);
 app.use("/api/v1/chatbot", chatbotRoutes);
 app.use("/api/v1/funding", fundingRoutes);
+app.use("/api/v1/stats", statsRoutes);
 
 app.get("/", (req, res) => {
   res.send("Your server is work fine!");

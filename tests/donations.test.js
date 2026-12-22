@@ -182,6 +182,15 @@ test("POST /donations: bad date/time formats and short message → 400", async (
   assert.ok(paths.includes("requestMessage"));
 });
 
+test("POST /donations: impossible calendar date → 400", async () => {
+  const res = await request(app)
+    .post("/api/v1/donations")
+    .set(auth(ownerToken))
+    .send(validBody({ donationDate: "2026-02-31" }));
+  assert.equal(res.status, 400);
+  assert.equal(res.body.errors?.[0]?.path, "donationDate");
+});
+
 test("POST /donations: missing / expired / blocked JWT → 401 / 401 / 403", async () => {
   const noJwt = await request(app).post("/api/v1/donations").send(validBody());
   const expired = await request(app)

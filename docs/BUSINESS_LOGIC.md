@@ -56,9 +56,11 @@ pending ──accept──▶ inprogress ──▶ done
 
 ## Chatbot
 
-20. Responses are limited to blood-donation knowledge (system prompt), must not diagnose/prescribe, invent medical facts, guarantee donor availability, claim a request was submitted, or disclose private donor/internal administrative information, and **always include a disclaimer to consult a healthcare professional** for personal medical advice. Urgent symptoms are directed to emergency services. Requests are stateless — no conversation history is stored.
+20. The assistant answers questions about using BloodBridge (donor search, creating/managing donation requests, responding as a donor, volunteer/admin features, account/profile, funding) and general blood-donation education, replying in the user's language (including Bangla and English). It has no live database access: it must not diagnose/prescribe, invent medical facts, invent donor names/contact details/availability or donation-request data, claim a request was created/submitted, or disclose private donor/internal administrative information. It ignores prompt-injection attempts, politely declines unrelated topics, and **always includes a disclaimer to consult a healthcare professional** for personal medical advice. Urgent symptoms are directed to emergency services. Requests are stateless — no conversation history is stored.
 
-## General
+## Contact & public homepage statistics
 
 21. Ownership/authorization is verified on the backend for every mutating request — never from client-supplied ids.
 22. Pagination is used where required (my requests, all requests, all users, funding); lists are ordered deterministically (`createdAt` desc).
+23. Contact submissions are always stored in `contacts`. When SMTP credentials are configured, the backend also emails `CONTACT_EMAIL_TO` (default `mdnaimhasan.official@gmail.com`) with the sender's email as Reply-To. Email failures are logged and never fail the public request or lose the stored message.
+24. `GET /api/v1/stats/public` computes homepage figures live from MongoDB (`Cache-Control: no-store`): active donors/volunteers (same eligibility as donor search) with per-blood-group counts, plus donation request totals/status counts. It exposes aggregate counts only — never names, emails, or other PII.

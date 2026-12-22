@@ -5,9 +5,17 @@ import "dotenv/config";
 import app from "./app.js";
 import { connectDB } from "./src/config/db.js";
 import { getAuth } from "./src/config/better-auth.js";
+import { validateEnvironment } from "./src/config/validate-env.js";
 
 const start = async () => {
   try {
+    const envErrors = validateEnvironment();
+    if (envErrors.length > 0) {
+      console.error("Invalid environment configuration:");
+      for (const message of envErrors) console.error(`- ${message}`);
+      process.exit(1);
+    }
+
     const PORT = process.env.PORT || 4000;
 
     await connectDB();

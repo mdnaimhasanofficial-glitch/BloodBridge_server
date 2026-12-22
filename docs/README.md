@@ -20,6 +20,8 @@ Backend documentation for the BloodBridge Blood Donation Application (Programmin
 | [ERROR_HANDLING.md](./ERROR_HANDLING.md) | HTTP status codes and error structure |
 | [VALIDATION.md](./VALIDATION.md) | Input validation rules per module |
 | [ENVIRONMENT_VARIABLES.md](./ENVIRONMENT_VARIABLES.md) | All env vars (no real secrets) |
+| [PRODUCTION_ENV_VARIABLES.md](./PRODUCTION_ENV_VARIABLES.md) | Production env checklist (secret/required status per variable) |
+| [DEPLOYMENT_GUIDE.md](./DEPLOYMENT_GUIDE.md) | Step-by-step production deployment guide (Render + Vercel + Atlas) |
 | [TESTING.md](./TESTING.md) | Test strategy and coverage targets |
 | [DEPLOYMENT.md](./DEPLOYMENT.md) | Production deployment and verification |
 | [GIT_COMMIT_PLAN.md](./GIT_COMMIT_PLAN.md) | ≥12 server commits mapped to milestones |

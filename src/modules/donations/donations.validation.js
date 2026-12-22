@@ -21,7 +21,14 @@ export const createDonationSchema = z.object({
     .regex(
       /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/,
       "Must be a date in YYYY-MM-DD format"
-    ),
+    )
+    .refine((value) => {
+      const date = new Date(`${value}T00:00:00.000Z`);
+      return (
+        !Number.isNaN(date.getTime()) &&
+        date.toISOString().slice(0, 10) === value
+      );
+    }, "Must be a valid calendar date in YYYY-MM-DD format"),
   donationTime: z
     .string()
     .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Must be a time in HH:mm format"),

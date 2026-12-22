@@ -41,7 +41,7 @@ service throws Error(message) with error.statusCode
 | 422 | Unprocessable Entity | Duplicate email on Better Auth sign-up (`USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL`) — Better Auth's own format, not our envelope |
 | 429 | Too Many Requests | Rate limiter |
 | 500 | Internal Server Error | Unexpected failure (generic message, no internals leaked) |
-| 503 | Service Unavailable | Chatbot unconfigured (`AI_API_KEY` missing) or provider failure — safe message explicitly marked `expose` |
+| 503 | Service Unavailable | Chatbot unconfigured (no AI key) or provider failure — safe message explicitly marked `expose` |
 
 ## Rules
 

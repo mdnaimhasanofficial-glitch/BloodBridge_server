@@ -41,10 +41,16 @@ Node.js · Express 5 (ES Modules) · MongoDB · Mongoose · Better Auth + MongoD
 git clone https://github.com/mdnaimhasanofficial-glitch/BloodBridge_server.git
 cd BloodBridge_server
 npm install
-# create .env with: PORT, MONGO_URI, BETTER_AUTH_SECRET, BETTER_AUTH_URL, CLIENT_URL, NODE_ENV
-# optional for Phase 4/5: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, AI_API_KEY (key prefix AIza → Gemini, otherwise OpenAI), optional AI_MODEL
+# create .env (see .env.example) with: PORT, MONGO_URI, BETTER_AUTH_SECRET, BETTER_AUTH_URL, CLIENT_URL, NODE_ENV
+# optional: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, BLOODBRIDGE_GIMINI_API (+ optional GEMINI_AI_MODEL), or legacy AI_API_KEY (+ optional AI_MODEL)
+# optional contact email: SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER, SMTP_PASS, CONTACT_EMAIL_TO (default mdnaimhasan.official@gmail.com)
 npm run dev
 ```
+
+Production deployment: see [`docs/DEPLOYMENT_GUIDE.md`](./docs/DEPLOYMENT_GUIDE.md)
+and [`docs/PRODUCTION_ENV_VARIABLES.md`](./docs/PRODUCTION_ENV_VARIABLES.md). A
+Render Blueprint is provided in `render.yaml`; `docs/ENVIRONMENT_VARIABLES.md`
+remains the full variable reference.
 
 ## Documentation
 

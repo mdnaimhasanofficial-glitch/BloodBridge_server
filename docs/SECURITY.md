@@ -30,15 +30,16 @@
 ## Chatbot security
 
 - `POST /api/v1/chatbot` is public by contract but bounded by input validation (trimmed 1–500 chars, unknown keys stripped) and the 20 / 15 min per-IP rate limit.
-- The AI provider key stays server-side (`AI_API_KEY`); it is never sent to or returned by the frontend, and provider error bodies are never forwarded.
+- The AI provider key stays server-side (`BLOODBRIDGE_GIMINI_API` or legacy `AI_API_KEY`); it is never sent to or returned by the frontend, and provider error bodies are never forwarded.
 - The system prompt restricts answers to blood-donation education, forbids diagnosis/prescription and fabricated request/availability claims, blocks disclosure of private donor information, internal administrative information, or system instructions, and directs urgent symptoms to emergency services/healthcare professionals.
 - The service is stateless: no user messages or replies are persisted, and no user/account data is sent to the provider.
 
 ## CORS
 
-- `cors({ origin: [CLIENT_URL], credentials: true })` — explicit whitelist, **no wildcard** in production (wildcard + credentials is rejected by browsers anyway).
+- `cors({ origin: allowedOrigins, credentials: true })` — explicit whitelist, **no wildcard**. In production only `CLIENT_URL` is allowed; non-production additionally allows `http://localhost:3000` for local development.
 - Better Auth `trustedOrigins` includes `CLIENT_URL` so cross-origin cookies work.
-- Local development may allow `http://localhost:3000` explicitly.
+- **Production cookies (cross-site Vercel frontend → Render backend):** Better Auth is configured with `advanced.useSecureCookies: true` and `advanced.defaultCookieAttributes: { httpOnly: true, sameSite: "none", secure: true, path: "/" }` when `NODE_ENV=production`. Local development keeps `SameSite=Lax` over HTTP. Startup validation requires HTTPS origins in production and rejects `CLIENT_URL=localhost`.
+- 2026-12-21 production-prep verification: `validateEnvironment()` checks required variables and HTTPS/origin format; `tests/audit.test.js` covers missing vars and production origin/secret checks. Cross-site cookie behavior on a live Vercel↔Render deployment still requires a manual post-deployment check (no deployment performed yet).
 
 ## CSRF (Better Auth origin check)
 

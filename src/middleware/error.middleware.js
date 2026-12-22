@@ -13,6 +13,15 @@ export const errorHandler = (err, req, res, next) => {
     return next(err);
   }
 
+  // Malformed JSON from express.json(): keep the standard envelope and avoid
+  // echoing raw parser details to clients.
+  if (err.type === "entity.parse.failed") {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid JSON body",
+    });
+  }
+
   const statusCode = Number.isInteger(err.statusCode) ? err.statusCode : 500;
 
   // Unexpected 5xx failures are logged; expected 503s (unconfigured/unavailable

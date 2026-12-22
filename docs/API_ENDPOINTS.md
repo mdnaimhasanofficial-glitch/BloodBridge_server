@@ -84,6 +84,14 @@ Details: [PAYMENT_STRIPE.md](./PAYMENT_STRIPE.md).
 
 ---
 
+## Stats
+
+| Method | URL | Auth | Purpose |
+|---|---|---|---|
+| GET | `/api/v1/stats/public` | public | Live homepage statistics (no auth, `Cache-Control: no-store`). Returns aggregate counts only: `{ totalDonors, donorsByBloodGroup, totalRequests, pendingRequests, inprogressRequests, activeRequests, completedRequests, completionRate, districtsCovered, updatedAt }`. Donors = active accounts with role `donor`/`volunteer` (same eligibility rule as donor search; admins and blocked excluded); `donorsByBloodGroup` always includes all 8 blood groups; `completedRequests` = `done` requests. Never returns names, emails, or other PII. |
+
+---
+
 ## Dashboard
 
 | Method | URL | Auth | Purpose |
@@ -100,7 +108,7 @@ Volunteer home reuses `/dashboard/stats`; its All Donation Requests page uses `/
 
 | Method | URL | Auth | Purpose |
 |---|---|---|---|
-| POST | `/api/v1/contact` | public | Homepage contact form. Body: `name, email, message`. Rate limited. |
+| POST | `/api/v1/contact` | public | Homepage contact form. Body: `name, email, message`. Rate limited. Stores the message in `contacts`; when SMTP credentials are configured, also emails `CONTACT_EMAIL_TO` (default `mdnaimhasan.official@gmail.com`) with the sender as Reply-To. Email failures are logged and do not lose the stored message. |
 | GET | `/api/v1/contact` | admin | List messages, newest first (admin "content management" surface). |
 
 ---
@@ -109,7 +117,7 @@ Volunteer home reuses `/dashboard/stats`; its All Donation Requests page uses `/
 
 | Method | URL | Auth | Purpose |
 |---|---|---|---|
-| POST | `/api/v1/chatbot` | public | Body: `{ message }` (trimmed, 1–500 chars; unknown keys stripped). Stateless — no conversation history is stored. Returns `{ reply }` — AI answer about blood donation, always with the "consult a healthcare professional" disclaimer appended. System prompt restricts scope and blocks diagnosis, fabricated actions/availability, and disclosure of private/internal information. Rate limited 20 / 15 min per IP. Returns safe 503 when `AI_API_KEY` is missing, the provider fails/times out, or the response is malformed/empty. Provider: key starting with `AIza` → Google Gemini; any other key → OpenAI Chat Completions; optional `AI_MODEL` overrides the default model. |
+| POST | `/api/v1/chatbot` | public | Body: `{ message }` (trimmed, 1–500 chars; unknown keys stripped; malformed JSON → safe 400). Stateless — no conversation history is stored. Returns `{ reply }` — AI answer about using BloodBridge and blood donation, always with the "consult a healthcare professional" disclaimer appended. System prompt covers donor search, request creation/management, donor/volunteer/admin features, account/profile, funding, and Bangla/English replies; it blocks diagnosis, fabricated donors/availability/request actions, private/internal disclosure, and prompt injection. Rate limited 20 / 15 min per IP. Returns safe 503 when the AI key is missing, the provider fails/times out, or the response is malformed/empty. Provider: `BLOODBRIDGE_GIMINI_API` uses Google Gemini (`GEMINI_AI_MODEL`, default `gemini-3.5-flash-lite`); the legacy `AI_API_KEY` alias routes keys starting with `AIza` to Gemini and other keys to OpenAI Chat Completions (`AI_MODEL` override). |
 
 ---
 
