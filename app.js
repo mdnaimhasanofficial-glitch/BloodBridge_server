@@ -24,7 +24,7 @@ if (process.env.NODE_ENV === "production") {
 // Explicit origin whitelist + credentials — never a wildcard (SECURITY.md).
 // Localhost is a development convenience only; production allows CLIENT_URL.
 const devOrigins =
-  process.env.NODE_ENV === "production" ? [] : ["http://localhost:3000"];
+  process.env.NODE_ENV === "production" ? [] : ["https://blood-bridge-client-eight.vercel.app"];
 const allowedOrigins = [
   ...new Set([process.env.CLIENT_URL, ...devOrigins].filter(Boolean)),
 ];
