@@ -68,8 +68,9 @@ export function getAuth() {
     database: mongodbAdapter(db, { client }),
     trustedOrigins: [process.env.CLIENT_URL].filter(Boolean),
     advanced: {
-      // Production frontend (Vercel) and backend (Render) are separate sites,
-      // so session cookies must be sent on cross-site credentialed requests.
+      // Production frontend and backend are separate HTTPS origins
+      // (e.g. two Vercel projects or Vercel + Render), so session cookies
+      // must be sent on cross-site credentialed requests.
       useSecureCookies: isProduction,
       defaultCookieAttributes: {
         httpOnly: true,

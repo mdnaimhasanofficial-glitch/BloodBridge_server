@@ -3,7 +3,8 @@
 Reference for every environment variable used by BloodBridge. **No real secrets
 belong in this file or in Git.** Values shown are placeholders/examples only.
 
-- Backend variables go in the host's environment settings (Render → your Web
+- Backend variables go in the host's environment settings (Vercel →
+  Project → **Settings → Environment Variables**, or Render → your Web
   Service → **Environment**) or a local, gitignored `.env` for development.
 - Frontend variables go in Vercel → Project → **Settings → Environment
   Variables** or a local, gitignored `.env.local`.
@@ -14,11 +15,11 @@ belong in this file or in Git.** Values shown are placeholders/examples only.
 
 | Variable | Purpose | Secret? | Required? | Production notes |
 |---|---|---|---|---|
-| `PORT` | TCP port the HTTP server listens on | No | Optional | Render injects `PORT` automatically. Local default in code is `4000`; the local `.env` usually sets `5000`. Do not hardcode a port in production; read from the platform. |
-| `NODE_ENV` | Runtime mode | No | Required (production) | Set to the exact lowercase value `production` on Render. Never copy `NODE_ENV=development` from a local `.env`/`.env.example`. The backend also treats Render's `RENDER=true` as production, so secure cross-site cookies, strict CORS, and `trust proxy` stay enabled even if `NODE_ENV` is wrong — but set it correctly for Express/Node defaults. Symptom when cookies are misconfigured: login appears to succeed but profile loading fails with `Signed in, but your profile could not be loaded`. |
+| `PORT` | TCP port the HTTP server listens on | No | Optional | Vercel/Render inject `PORT` automatically. Local default in code is `4000`; the local `.env` usually sets `5000`. Do not hardcode a port in production; read from the platform. |
+| `NODE_ENV` | Runtime mode | No | Required (production) | Set to the exact lowercase value `production` on Vercel/Render. Never copy `NODE_ENV=development` from a local `.env`/`.env.example`. The backend also treats Vercel's `VERCEL=1` / `VERCEL_ENV` and Render's `RENDER=true` as production, so secure cross-site cookies, strict CORS, and `trust proxy` stay enabled even if `NODE_ENV` is wrong — but set it correctly for Express/Node defaults. Symptom when cookies are misconfigured: login appears to succeed but profile loading fails with `Signed in, but your profile could not be loaded`. |
 | `MONGO_URI` | MongoDB connection string, including database name and credentials | **Yes** | Required | Use a MongoDB Atlas cluster + dedicated database user. URL-encode special characters in the password. Never commit or expose it. |
 | `BETTER_AUTH_SECRET` | Signs Better Auth sessions and the HS256 API JWT (one shared secret) | **Yes** | Required | Must be at least 32 characters in production; generate a 64-char hex value with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Rotating it invalidates sessions/JWTs. |
-| `BETTER_AUTH_URL` | Public backend origin used by Better Auth | No | Required | Example: `https://bloodbridge-server.onrender.com`. Origin only, `https://`, **no trailing slash/path**. Must match the Render service URL (or custom backend domain). |
+| `BETTER_AUTH_URL` | Public backend origin used by Better Auth | No | Required | Example: `https://bloodbridge-server.vercel.app` (or `https://bloodbridge-server.onrender.com`). Origin only, `https://`, **no trailing slash/path**. Must match the deployed backend URL (or custom backend domain). |
 | `CLIENT_URL` | Public frontend origin; CORS whitelist, Better Auth `trustedOrigins`, Stripe return URLs | No | Required | Example: `https://bloodbridge-client.vercel.app`. Origin only, `https://`, **no trailing slash/path**. Must exactly match the browser origin; production rejects localhost. |
 | `STRIPE_SECRET_KEY` | Stripe **test-mode** secret key for Checkout session creation | **Yes** | Optional | Omit to disable funding sessions with a safe `503`. Use canonical spelling; legacy `STRIPE_SECRET_kEY` is read as a fallback by existing code. Live Stripe payments are blocked for Bangladesh (see `PAYMENT_STRIPE.md`). |
 | `STRIPE_WEBHOOK_SECRET` | Verifies Stripe webhook signatures | **Yes** | Optional | From the Stripe Dashboard webhook endpoint `<BETTER_AUTH_URL>/api/v1/funding/webhook` (or `stripe listen` locally). Missing → webhook returns `503`; invalid signature → `400`. |
@@ -44,14 +45,14 @@ secret**. Never place database, auth, Stripe secret, SMTP, or AI keys here.
 
 | Variable | Purpose | Secret? | Required? | Production notes |
 |---|---|---|---|---|
-| `NEXT_PUBLIC_API_URL` | Backend origin used for `/api/auth/*` and `/api/v1/*` calls | No | **Required** | Example: `https://bloodbridge-server.onrender.com`. **No `/api/v1` suffix and no trailing slash** (a trailing slash is normalized). Production builds fail fast if it is missing, invalid, non-HTTPS, or points to localhost on Vercel. |
+| `NEXT_PUBLIC_API_URL` | Backend origin used for `/api/auth/*` and `/api/v1/*` calls | No | **Required** | Example: `https://bloodbridge-server.vercel.app` (or `https://bloodbridge-server.onrender.com`). **No `/api/v1` suffix and no trailing slash** (a trailing slash is normalized). Production builds fail fast if it is missing, invalid, non-HTTPS, or points to localhost on Vercel. |
 | `NEXT_PUBLIC_SITE_URL` | Public frontend origin for canonical URLs, sitemap, robots, Open Graph | No | Recommended | Example: `https://bloodbridge-client.vercel.app`. On Vercel, falls back to `VERCEL_PROJECT_PRODUCTION_URL` / `VERCEL_URL`; otherwise localhost for local dev. Set explicitly when using a custom domain. |
 | `NEXT_PUBLIC_IMGBB_KEY` | ImageBB browser key for register/profile avatar upload | No (public by design) | Optional | When unset, avatar upload shows a clear "not configured" notice; users can add an image later. Restrict the key in ImageBB if the service allows referrer restrictions. |
 
 ## Environment checklist
 
-- `NODE_ENV=production` on Render — verify the exact value in Render → Environment; delete any `NODE_ENV=development` copied from local `.env`.
-  Production mode is also auto-detected from Render's `RENDER=true`, which would otherwise prevent wrong `NODE_ENV` values from breaking secure cross-site login.
+- `NODE_ENV=production` on Vercel/Render — verify the exact value in Environment; delete any `NODE_ENV=development` copied from local `.env`.
+  Production mode is also auto-detected from Vercel's `VERCEL=1` / `VERCEL_ENV` and Render's `RENDER=true`, which would otherwise prevent wrong `NODE_ENV` values from breaking secure cross-site login.
   To verify, send a sign-out request with the frontend `Origin` and check that `Set-Cookie` uses the `__Secure-better-auth.session_token` name with `Secure; SameSite=None` (not `SameSite=Lax`).
 - [ ] `MONGO_URI` points to the intended production Atlas database; DB user has least privilege.
 - [ ] `BETTER_AUTH_SECRET` is unique, random, at least 32 characters, and not shared with dev.

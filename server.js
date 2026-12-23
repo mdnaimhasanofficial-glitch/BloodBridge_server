@@ -3,34 +3,32 @@
 import "dotenv/config";
 
 import app from "./app.js";
-import { connectDB } from "./src/config/db.js";
-import { getAuth } from "./src/config/better-auth.js";
-import { validateEnvironment } from "./src/config/validate-env.js";
+import { ensureReady, reportStartupError } from "./src/config/bootstrap.js";
 
-const start = async () => {
-  try {
-    const envErrors = validateEnvironment();
-    if (envErrors.length > 0) {
-      console.error("Invalid environment configuration:");
-      for (const message of envErrors) console.error(`- ${message}`);
+// Vercel invokes the exported Express app directly. Avoid starting a listener
+// there (and avoid an async listen/export race if Vercel selects server.js);
+// Render/local runs still boot normally below.
+const isVercel =
+  process.env.VERCEL === "1" || process.env.VERCEL === "true";
+
+if (!isVercel) {
+  const start = async () => {
+    try {
+      await ensureReady();
+      console.log("Database connection successfully!");
+
+      const PORT = process.env.PORT || 4000;
+
+      app.listen(PORT, () => {
+        console.log(`Server is running on port ${PORT}`);
+      });
+    } catch (error) {
+      reportStartupError(error);
       process.exit(1);
     }
+  };
 
-    const PORT = process.env.PORT || 4000;
+  start();
+}
 
-    await connectDB();
-    console.log("Database connection successfully!");
-
-    // Fail fast at boot if Better Auth config or the DB handle is unusable.
-    getAuth();
-
-    app.listen(PORT, () => {
-      console.log(`Server is running on port ${PORT}`);
-    });
-  } catch (error) {
-    console.error("Failed to start server:", error);
-    process.exit(1);
-  }
-};
-
-start();
+export default app;

@@ -99,6 +99,45 @@ test("validateEnvironment enforces production rules on Render even when NODE_ENV
   assert.deepEqual(valid, []);
 });
 
+test("isProductionRuntime treats Vercel deployments as production", () => {
+  assert.equal(isProductionRuntime({ VERCEL: "1", VERCEL_ENV: "production" }), true);
+  assert.equal(
+    isProductionRuntime({ NODE_ENV: "development", VERCEL: "1", VERCEL_ENV: "preview" }),
+    true
+  );
+  assert.equal(
+    isProductionRuntime({ NODE_ENV: "development", VERCEL: "1", VERCEL_ENV: "development" }),
+    false
+  );
+});
+
+test("validateEnvironment enforces production rules on Vercel even when NODE_ENV is wrong", () => {
+  const errors = validateEnvironment({
+    NODE_ENV: "development",
+    VERCEL: "1",
+    VERCEL_ENV: "production",
+    MONGO_URI: "mongodb://example",
+    BETTER_AUTH_SECRET: "short",
+    BETTER_AUTH_URL: "http://api.example.com",
+    CLIENT_URL: "http://localhost:3000",
+  });
+  assert.ok(errors.some((message) => /BETTER_AUTH_SECRET/.test(message)));
+  assert.ok(errors.some((message) => /BETTER_AUTH_URL must use https/.test(message)));
+  assert.ok(errors.some((message) => /CLIENT_URL must use https/.test(message)));
+  assert.ok(errors.some((message) => /CLIENT_URL must not point to localhost/.test(message)));
+
+  const valid = validateEnvironment({
+    NODE_ENV: "development",
+    VERCEL: "1",
+    VERCEL_ENV: "production",
+    MONGO_URI: "mongodb+srv://example",
+    BETTER_AUTH_SECRET: "x".repeat(64),
+    BETTER_AUTH_URL: "https://api.example.com",
+    CLIENT_URL: "https://app.example.com",
+  });
+  assert.deepEqual(valid, []);
+});
+
 test("CORS: production app allows CLIENT_URL and rejects localhost:3000", async () => {
   const savedNodeEnv = process.env.NODE_ENV;
   const savedClientUrl = process.env.CLIENT_URL;

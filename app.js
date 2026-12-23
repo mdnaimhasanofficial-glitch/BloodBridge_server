@@ -3,6 +3,7 @@ import cors from "cors";
 import { rateLimit } from "express-rate-limit";
 
 import { authHandler } from "./src/config/better-auth.js";
+import { ensureReady, reportStartupError } from "./src/config/bootstrap.js";
 import { isProductionRuntime } from "./src/config/runtime.js";
 import authRoutes from "./src/modules/auth/auth.routes.js";
 import usersRoutes from "./src/modules/users/users.routes.js";
@@ -18,7 +19,7 @@ import { errorHandler, notFound } from "./src/middleware/error.middleware.js";
 const app = express();
 const isProduction = isProductionRuntime();
 
-// Behind Render's proxy in production — required so rate limiting sees real client IPs.
+// Behind Vercel/Render's proxy in production — required so rate limiting sees real client IPs.
 if (isProduction) {
   app.set("trust proxy", 1);
 }
@@ -31,6 +32,22 @@ const allowedOrigins = [
   ...new Set([process.env.CLIENT_URL, ...devOrigins].filter(Boolean)),
 ];
 app.use(cors({ origin: allowedOrigins, credentials: true }));
+
+// Vercel Functions invoke the exported app directly (server.js does not run),
+// so lazily validate env, reuse the MongoDB connection, and initialize Better
+// Auth once per warm instance before any route touches the database.
+// OPTIONS preflight is already answered by cors() above.
+if (isProduction) {
+  app.use(async (req, res, next) => {
+    try {
+      await ensureReady();
+      next();
+    } catch (error) {
+      reportStartupError(error);
+      res.status(503).json({ success: false, message: "Service unavailable" });
+    }
+  });
+}
 
 // Rate limit sign-up/sign-in only: 10 requests / 15 min per IP (SECURITY.md).
 // get-session/jwt stay unlimited so normal page loads are never locked out.

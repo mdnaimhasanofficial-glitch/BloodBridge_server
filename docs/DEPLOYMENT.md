@@ -7,7 +7,12 @@
 
 ## Backend
 
-**Target:** Render (or any Node host) + MongoDB Atlas. Frontend: Vercel (separate repo).
+**Target:** Vercel Functions (Express `app.js` default export) or Render + MongoDB Atlas. Frontend: Vercel (separate repo).
+
+> On Vercel the backend runs as one Node.js Function from the exported Express
+> `app.js` (`server.js` is only used for local/Render). The app lazily validates
+> env vars, caches the MongoDB connection per warm instance, and initializes
+> Better Auth on the first production request. No `vercel.json` is required.
 
 ### Steps
 
