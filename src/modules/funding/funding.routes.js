@@ -3,10 +3,12 @@ import { Router } from "express";
 import { authenticate } from "../../middleware/auth.middleware.js";
 import { validate, validateQuery } from "../../middleware/validate.js";
 import {
+  confirmSessionSchema,
   createSessionSchema,
   listFundingQuerySchema,
 } from "./funding.validation.js";
 import {
+  confirmSessionController,
   createSessionController,
   listFundingController,
 } from "./funding.controller.js";
@@ -33,6 +35,13 @@ router.post(
   authenticate,
   validate(createSessionSchema),
   createSessionController
+);
+
+router.post(
+  "/confirm",
+  authenticate,
+  validate(confirmSessionSchema),
+  confirmSessionController
 );
 
 export default router;

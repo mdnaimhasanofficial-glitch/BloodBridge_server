@@ -77,6 +77,25 @@ const makeFakeStripe = ({ sessionId = `cs_test_${runId}`, url = `https://checkou
   };
 };
 
+const makeFakeRetrieve = (sessionOrFn) => {
+  const calls = [];
+  return {
+    calls,
+    client: {
+      checkout: {
+        sessions: {
+          retrieve: async (sessionId) => {
+            calls.push(sessionId);
+            return typeof sessionOrFn === "function"
+              ? sessionOrFn(sessionId)
+              : sessionOrFn;
+          },
+        },
+      },
+    },
+  };
+};
+
 const makeFund = (label, overrides = {}) =>
   Fund.create({
     userId: overrides.userId,
@@ -377,6 +396,153 @@ test("create-session: valid amount -> 201 { url }, pending fund, server-controll
   delete app.locals.stripe;
 });
 
+// --- POST /funding/confirm ------------------------------------------------
+
+test("confirm: auth, validation, unknown session, foreign fund -> 400/401/403/404 without Stripe call", async () => {
+  const fake = makeFakeRetrieve({});
+  app.locals.stripe = fake.client;
+  const foreign = await makeFund("ConfirmForeign", { userId: admin._id });
+
+  const noJwt = await request(app)
+    .post("/api/v1/funding/confirm")
+    .send({ sessionId: foreign.stripeSessionId });
+  const blocked = await request(app)
+    .post("/api/v1/funding/confirm")
+    .set(auth(blockedToken))
+    .send({ sessionId: foreign.stripeSessionId });
+  const invalid = await request(app)
+    .post("/api/v1/funding/confirm")
+    .set(auth(donorToken))
+    .send({});
+  const unknown = await request(app)
+    .post("/api/v1/funding/confirm")
+    .set(auth(donorToken))
+    .send({ sessionId: `cs_test_unknown_${runId}` });
+  const notOwned = await request(app)
+    .post("/api/v1/funding/confirm")
+    .set(auth(donorToken))
+    .send({ sessionId: foreign.stripeSessionId });
+
+  assert.equal(noJwt.status, 401);
+  assert.equal(blocked.status, 403);
+  assert.equal(invalid.status, 400);
+  assert.equal(invalid.body.errors?.[0]?.path, "sessionId");
+  assert.equal(unknown.status, 404);
+  assert.equal(notOwned.status, 404);
+  assert.equal(fake.calls.length, 0);
+
+  delete app.locals.stripe;
+});
+
+test("confirm: paid session -> succeeded + paidAt; repeat uses stored terminal status", async () => {
+  const fund = await makeFund("ConfirmPaid", { userId: donor._id });
+  const fake = makeFakeRetrieve({
+    id: fund.stripeSessionId,
+    status: "complete",
+    payment_status: "paid",
+    metadata: { fundId: fund._id.toString() },
+  });
+  app.locals.stripe = fake.client;
+
+  const first = await request(app)
+    .post("/api/v1/funding/confirm")
+    .set(auth(donorToken))
+    .send({ sessionId: fund.stripeSessionId });
+  assert.equal(first.status, 200, JSON.stringify(first.body));
+  assert.equal(first.body.success, true);
+  assert.equal(first.body.data.status, "succeeded");
+  assert.ok(first.body.data.paidAt);
+  assert.equal(JSON.stringify(first.body).includes("stripeSessionId"), false);
+  assert.equal(JSON.stringify(first.body).includes("userId"), false);
+
+  const stored = await Fund.findById(fund._id).lean();
+  assert.equal(stored.status, "succeeded");
+  assert.ok(stored.paidAt instanceof Date);
+  const paidAt = stored.paidAt.getTime();
+
+  const replay = await request(app)
+    .post("/api/v1/funding/confirm")
+    .set(auth(donorToken))
+    .send({ sessionId: fund.stripeSessionId });
+  assert.equal(replay.status, 200);
+  assert.equal(replay.body.data.status, "succeeded");
+  assert.equal(replay.body.data.paidAt, stored.paidAt.toISOString());
+  assert.equal(fake.calls.length, 1);
+  assert.equal((await Fund.findById(fund._id).lean()).paidAt.getTime(), paidAt);
+
+  delete app.locals.stripe;
+});
+
+test("confirm: unpaid stays pending, expired cancels, mismatch 409, Stripe failure 503 safe", async () => {
+  const unpaid = await makeFund("ConfirmUnpaid", { userId: donor._id });
+  app.locals.stripe = makeFakeRetrieve({
+    id: unpaid.stripeSessionId,
+    status: "complete",
+    payment_status: "unpaid",
+    metadata: { fundId: unpaid._id.toString() },
+  }).client;
+  const unpaidRes = await request(app)
+    .post("/api/v1/funding/confirm")
+    .set(auth(donorToken))
+    .send({ sessionId: unpaid.stripeSessionId });
+  assert.equal(unpaidRes.status, 200);
+  assert.equal(unpaidRes.body.data.status, "pending");
+  assert.equal(unpaidRes.body.data.paidAt, null);
+  assert.equal((await Fund.findById(unpaid._id).lean()).status, "pending");
+
+  const expired = await makeFund("ConfirmExpired", { userId: donor._id });
+  app.locals.stripe = makeFakeRetrieve({
+    id: expired.stripeSessionId,
+    status: "expired",
+    payment_status: "unpaid",
+    metadata: { fundId: expired._id.toString() },
+  }).client;
+  const expiredRes = await request(app)
+    .post("/api/v1/funding/confirm")
+    .set(auth(donorToken))
+    .send({ sessionId: expired.stripeSessionId });
+  assert.equal(expiredRes.status, 200);
+  assert.equal(expiredRes.body.data.status, "canceled");
+  assert.equal((await Fund.findById(expired._id).lean()).status, "canceled");
+
+  const mismatch = await makeFund("ConfirmMismatch", { userId: donor._id });
+  app.locals.stripe = makeFakeRetrieve({
+    id: mismatch.stripeSessionId,
+    status: "complete",
+    payment_status: "paid",
+    metadata: { fundId: new mongoose.Types.ObjectId().toString() },
+  }).client;
+  const mismatchRes = await request(app)
+    .post("/api/v1/funding/confirm")
+    .set(auth(donorToken))
+    .send({ sessionId: mismatch.stripeSessionId });
+  assert.equal(mismatchRes.status, 409);
+  assert.equal((await Fund.findById(mismatch._id).lean()).status, "pending");
+
+  const failing = await makeFund("ConfirmFail", { userId: donor._id });
+  app.locals.stripe = makeFakeRetrieve(() => {
+    throw new Error("STRIPE_INTERNAL_SECRET_DETAIL");
+  }).client;
+  const failedRes = await request(app)
+    .post("/api/v1/funding/confirm")
+    .set(auth(donorToken))
+    .send({ sessionId: failing.stripeSessionId });
+  assert.equal(failedRes.status, 503);
+  assert.match(failedRes.body.message, /temporarily unavailable/i);
+  assert.equal(failedRes.body.message.includes("STRIPE_INTERNAL_SECRET_DETAIL"), false);
+  assert.equal((await Fund.findById(failing._id).lean()).status, "pending");
+
+  app.locals.stripe = null;
+  const unconfigured = await request(app)
+    .post("/api/v1/funding/confirm")
+    .set(auth(donorToken))
+    .send({ sessionId: failing.stripeSessionId });
+  assert.equal(unconfigured.status, 503);
+  assert.match(unconfigured.body.message, /not configured/i);
+
+  delete app.locals.stripe;
+});
+
 // --- POST /funding/webhook ----------------------------------------------------
 
 test("webhook: missing/bad signature -> 400, fund unchanged", async () => {
@@ -477,6 +643,33 @@ test("webhook: expired -> canceled; failed payment_intent -> failed; final state
   assert.equal((await Fund.findById(expiredFund._id).lean()).status, "canceled");
   assert.equal((await Fund.findById(failedFund._id).lean()).status, "failed");
   assert.equal((await Fund.findById(failedFund._id).lean()).paidAt, null);
+});
+
+test("webhook: async payment succeeded confirms, async payment failed marks failed", async () => {
+  const succeededFund = await makeFund("AsyncPaid", { userId: donor._id });
+  const succeededPayload = eventPayload(
+    "checkout.session.async_payment_succeeded",
+    {
+      id: succeededFund.stripeSessionId,
+      payment_status: "paid",
+    }
+  );
+  const succeededRes = await webhookRequest(
+    succeededPayload,
+    signWebhook(succeededPayload)
+  );
+  assert.equal(succeededRes.status, 200);
+  const stored = await Fund.findById(succeededFund._id).lean();
+  assert.equal(stored.status, "succeeded");
+  assert.ok(stored.paidAt instanceof Date);
+
+  const failedFund = await makeFund("AsyncFailed", { userId: donor._id });
+  const failedPayload = eventPayload("checkout.session.async_payment_failed", {
+    id: failedFund.stripeSessionId,
+  });
+  const failedRes = await webhookRequest(failedPayload, signWebhook(failedPayload));
+  assert.equal(failedRes.status, 200);
+  assert.equal((await Fund.findById(failedFund._id).lean()).status, "failed");
 });
 
 test("webhook: unknown session is acknowledged no-op; missing secret -> 503", async () => {

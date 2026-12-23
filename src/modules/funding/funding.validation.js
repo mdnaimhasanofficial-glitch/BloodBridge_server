@@ -17,6 +17,11 @@ export const createSessionSchema = z.object({
     .transform((value) => Math.round(value * 100) / 100),
 });
 
+/** POST /api/v1/funding/confirm { sessionId } — success-page server verification. */
+export const confirmSessionSchema = z.object({
+  sessionId: z.string().trim().min(1, "sessionId is required").max(255),
+});
+
 /** GET /api/v1/funding?page=&limit= (query strings arrive as text). */
 export const listFundingQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),

@@ -72,12 +72,14 @@ Email verification and password-reset endpoints are intentionally **not enabled*
 |---|---|---|---|
 | GET | `/api/v1/funding?page=&limit=` | user | Funding table (name, amount, date, status), newest first, paginated. |
 | POST | `/api/v1/funding/create-session` | user | Body: `{ amount }` (USD, min 0.50). Creates Stripe Checkout session + `pending` fund record, returns `{ url }`. Frontend redirects. Blocked → 403. Rate limited. |
+| POST | `/api/v1/funding/confirm` | user (owner) | Body: `{ sessionId }`. Retrieves the Checkout Session from Stripe server-side, checks ownership + `metadata.fundId`, and updates the owner's `pending` fund (`paid` → `succeeded`, `expired` → `canceled`). Returns `{ status, paidAt }`. Rate limited. |
 | POST | `/api/v1/funding/webhook` | Stripe signature | Raw-body route mounted **before** `express.json`. Verifies `STRIPE_WEBHOOK_SECRET`; updates fund status idempotently. Never trusts redirects. |
 
 **Contract details**
 
 - `GET /api/v1/funding` — auth: active signed-in user (blocked → 403). Query: `page` (integer ≥ 1, default 1) and `limit` (integer 1–50, default 10); invalid values → 400 with `errors[].path`. Response `data`: `{ items, meta: { page, limit, total, totalPages } }`, newest first. Each item exposes only `{ id, name, amount, currency, status, paidAt, createdAt }`; `stripeSessionId` and `userId` are never returned.
 - `POST /api/v1/funding/create-session` — auth: active signed-in user. Body: `{ amount }` (finite number, 0.50–100000 USD, rounded to cents; unknown fields stripped). Returns **201** `{ success: true, message, data: { url } }` and creates one `pending` fund. Errors: 400 invalid amount, 401 missing/expired JWT, 403 blocked, 429 rate limit (10 / 15 min), 503 Stripe not configured / checkout creation failed (no fund created).
+- `POST /api/v1/funding/confirm` — auth: active signed-in user; body `{ sessionId }` (non-empty string ≤ 255 chars, unknown fields stripped). Finds the fund by `{ stripeSessionId, userId }` (unknown/foreign session → 404), retrieves the Checkout Session from Stripe server-side, and accepts only Stripe's `payment_status === "paid"` (`pending → succeeded` + `paidAt`) or `status === "expired"` (`pending → canceled`). Existing final states are returned unchanged without calling Stripe. Returns **200** `{ success: true, message, data: { status, paidAt } }`; 400 invalid body, 401/403 auth/blocked, 404 not found, 409 Stripe metadata mismatch, 429 rate limit (20 / 15 min), 503 Stripe not configured/unavailable. Never trusts client-supplied status/amount.
 - `POST /api/v1/funding/webhook` — Stripe only; `Stripe-Signature` verified against the raw body. 400 missing/invalid signature, 503 missing `STRIPE_WEBHOOK_SECRET`, 200 `{ success: true, message }` for accepted events (including unknown sessions no-op). Handled events and transitions are in [PAYMENT_STRIPE.md](./PAYMENT_STRIPE.md).
 
 Details: [PAYMENT_STRIPE.md](./PAYMENT_STRIPE.md).

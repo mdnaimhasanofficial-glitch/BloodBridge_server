@@ -157,6 +157,74 @@ export const createFundingSession = async (user, amount, stripe = getStripeClien
 };
 
 /**
+ * POST /api/v1/funding/confirm — server-side session verification fallback.
+ *
+ * The browser only sends the Stripe Checkout session id from `success_url`;
+ * the amount, ownership and payment state are always re-read from Stripe and
+ * our own fund record. Status transitions stay guarded on `pending`, so a
+ * replayed confirm request can never overwrite a final state.
+ */
+export const confirmFundingSession = async (user, sessionId, stripe = getStripeClient()) => {
+  const fund = await Fund.findOne({ stripeSessionId: sessionId, userId: user.id }).lean();
+  if (!fund) {
+    throw httpError("Funding record not found.", 404);
+  }
+
+  if (fund.status !== "pending") {
+    return { status: fund.status, paidAt: fund.paidAt ?? null };
+  }
+
+  if (!stripe) {
+    throw httpError(
+      "Online payments are not configured yet. Please try again later.",
+      503,
+      { expose: true }
+    );
+  }
+
+  let session;
+  try {
+    session = await stripe.checkout.sessions.retrieve(sessionId);
+  } catch (error) {
+    console.error("[funding] Stripe session retrieval failed:", error?.message || error);
+    throw httpError(
+      "Payment service is temporarily unavailable. Please try again later.",
+      503,
+      { expose: true }
+    );
+  }
+
+  if (!session?.id || session.id !== sessionId) {
+    throw httpError(
+      "Payment service is temporarily unavailable. Please try again later.",
+      503,
+      { expose: true }
+    );
+  }
+
+  if (session.metadata?.fundId && session.metadata.fundId !== fund._id.toString()) {
+    throw httpError("Payment session does not match this funding record.", 409, {
+      expose: true,
+    });
+  }
+
+  if (session.payment_status === "paid") {
+    await Fund.findOneAndUpdate(
+      { _id: fund._id, userId: user.id, status: "pending" },
+      { $set: { status: "succeeded", paidAt: new Date() } }
+    );
+  } else if (session.status === "expired") {
+    await Fund.findOneAndUpdate(
+      { _id: fund._id, userId: user.id, status: "pending" },
+      { $set: { status: "canceled" } }
+    );
+  }
+
+  const updated = await Fund.findById(fund._id).lean();
+  return { status: updated.status, paidAt: updated.paidAt ?? null };
+};
+
+/**
  * POST /api/v1/funding/webhook — verifies the Stripe signature against the raw
  * body and updates the fund idempotently (pending -> final state only).
  */
@@ -180,7 +248,8 @@ export const handleStripeWebhook = async (rawBody, signature) => {
   const object = event?.data?.object;
 
   switch (event.type) {
-    case "checkout.session.completed": {
+    case "checkout.session.completed":
+    case "checkout.session.async_payment_succeeded": {
       // Only a paid Checkout session confirms money. Unpaid async methods
       // stay pending until a later paid confirmation event.
       if (!object?.id || (object.payment_status && object.payment_status !== "paid")) {
@@ -197,6 +266,14 @@ export const handleStripeWebhook = async (rawBody, signature) => {
       await Fund.findOneAndUpdate(
         { stripeSessionId: object.id, status: "pending" },
         { $set: { status: "canceled" } }
+      );
+      break;
+    }
+    case "checkout.session.async_payment_failed": {
+      if (!object?.id) break;
+      await Fund.findOneAndUpdate(
+        { stripeSessionId: object.id, status: "pending" },
+        { $set: { status: "failed" } }
       );
       break;
     }

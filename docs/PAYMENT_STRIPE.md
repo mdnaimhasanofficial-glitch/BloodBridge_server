@@ -22,15 +22,19 @@
 4. User completes (or fails/cancels) payment on Stripe
 5. Stripe → POST /api/v1/funding/webhook  (signature verified)
    - checkout.session.completed  → Fund: pending → succeeded (paidAt set)
+   - checkout.session.async_payment_succeeded → Fund: pending → succeeded (paidAt set)
    - checkout.session.expired    → Fund: pending → canceled
-   - payment_intent.failed       → Fund: pending → failed
-6. Frontend success/cancel page shows a message ONLY — it never sets payment status.
+   - checkout.session.async_payment_failed → Fund: pending → failed
+   - payment_intent.failed / payment_intent.payment_failed → Fund: pending → failed
+6. Frontend success page sends `session_id` to `POST /api/v1/funding/confirm`;
+   backend verifies it directly with Stripe (owner-only, server-side) and
+   updates the fund. Cancel page shows a message ONLY and never sets status.
 ```
 
 ## Server-side verification (never trust the redirect)
 
 1. **Primary: webhook** — `stripe.webhooks.constructEvent(rawBody, sig, STRIPE_WEBHOOK_SECRET)`. Unsigned/forged requests are rejected (400).
-2. **Secondary (test-mode aid):** after returning from Stripe, the frontend calls `GET /api/v1/funding?...` which reflects webhook-updated status. Optionally, a server-side `stripe.checkout.sessions.retrieve(sessionId)` can confirm state — always an API call from the server, never a value from the client.
+2. **Secondary (implemented fallback):** after returning from Stripe, the success page calls `POST /api/v1/funding/confirm` with the `session_id`. The backend verifies fund ownership and calls `stripe.checkout.sessions.retrieve(sessionId)` server-side; only Stripe's `paid` state marks the fund `succeeded`. The client's status/amount is never trusted. The webhook remains the primary server-to-server path.
 3. A success redirect URL, a frontend `payment_status` claim, or any client-supplied field is **never** proof of payment.
 
 ## Duplicate processing protection
@@ -44,9 +48,9 @@
 | Status | Set by | Meaning |
 |---|---|---|
 | `pending` | backend at session creation | Checkout session created, payment not confirmed |
-| `succeeded` | webhook (`checkout.session.completed`) | Money confirmed by Stripe |
-| `failed` | webhook (`payment_intent.failed`) | Payment attempt failed |
-| `canceled` | webhook (`checkout.session.expired` / cancel) | Session expired or abandoned |
+| `succeeded` | webhook (`checkout.session.completed` / `async_payment_succeeded`) or server-side session verification (`POST /api/v1/funding/confirm`) | Money confirmed by Stripe |
+| `failed` | webhook (`payment_intent.payment_failed` / `async_payment_failed`) | Payment attempt failed |
+| `canceled` | webhook (`checkout.session.expired`) or server-side verification of an expired session | Session expired or abandoned |
 
 **Total successful funding** = `db.funds.aggregate([{$match:{status:"succeeded"}}, {$group:{_id:null,total:{$sum:"$amount"}}}])` — feeds the admin/volunteer dashboard stat card.
 
@@ -61,7 +65,8 @@
 
 - **Route order:** `POST /api/v1/funding/webhook` is mounted directly in `app.js` with `express.raw({ type: "application/json" })` **before** `express.json()`; the rest of `/api/v1/funding` mounts after JSON parsing.
 - **Session creation:** validates `amount` (0.50–100000, rounded to cents), generates the fund `_id` first, creates the Stripe Checkout session with `mode: "payment"`, `metadata.fundId` + `payment_intent_data.metadata.fundId`, and `success_url: ${CLIENT_URL}/funding/success?session_id={CHECKOUT_SESSION_ID}` / `cancel_url: ${CLIENT_URL}/funding/cancel`, then stores the `pending` fund with the returned `stripeSessionId`. If Stripe is unconfigured or fails, the route returns a safe **503** and no fund; if storing the fund fails, the Checkout session is expired best-effort.
-- **Webhook handling:** missing `STRIPE_WEBHOOK_SECRET` → **503** (never processes unsigned input); invalid/missing signature → **400**. `checkout.session.completed` moves `pending → succeeded` (+ `paidAt`) only when `payment_status === "paid"` (or omitted); `checkout.session.expired` moves `pending → canceled`; `payment_intent.failed` / `payment_intent.payment_failed` (matched via `metadata.fundId`) moves `pending → failed`. Every update uses the `status: "pending"` guard; unknown sessions/events return 200 as a no-op.
+- **Confirm fallback:** `POST /api/v1/funding/confirm { sessionId }` requires an active JWT, finds the fund by `{ stripeSessionId, userId }` (foreign/unknown → 404), calls `stripe.checkout.sessions.retrieve(sessionId)`, checks `metadata.fundId` when present, and updates only with the `status: "pending"` guard. Already-final records return their stored status without a Stripe call. Rate limited 20 / 15 min per IP.
+- **Webhook handling:** missing `STRIPE_WEBHOOK_SECRET` → **503** (never processes unsigned input); invalid/missing signature → **400**. `checkout.session.completed` / `checkout.session.async_payment_succeeded` move `pending → succeeded` (+ `paidAt`) only when `payment_status === "paid"` (or omitted); `checkout.session.expired` moves `pending → canceled`; `checkout.session.async_payment_failed` and `payment_intent.failed` / `payment_intent.payment_failed` move `pending → failed`. Every update uses the `status: "pending"` guard; unknown sessions/events return 200 as a no-op.
 - **Funding list:** `GET /api/v1/funding` returns newest-first paginated items with only `{ id, name, amount, currency, status, paidAt, createdAt }` — internal `userId`/`stripeSessionId` never leave the server.
 - **Env compatibility:** the server reads `STRIPE_SECRET_KEY` (also accepts the legacy local `.env` spelling `STRIPE_SECRET_kEY` as a fallback). Keep the canonical name in new environments.
 

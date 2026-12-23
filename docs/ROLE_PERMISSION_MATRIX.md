@@ -26,6 +26,7 @@ Endpoint-level permissions. Enforced **only** by the backend (`authenticate` + `
 | `PATCH /api/v1/donations/:id/status` (`done`/`canceled`) | ❌ | assigned donor only | ✅ all | ✅ all | ❌ |
 | `GET /api/v1/funding` | ❌ | ✅ | ✅ | ✅ | ❌ |
 | `POST /api/v1/funding/create-session` | ❌ | ✅ | ✅ | ✅ | ❌ |
+| `POST /api/v1/funding/confirm` (own session) | ❌ | ✅ | ✅ | ✅ | ❌ |
 | `POST /api/v1/funding/webhook` | Stripe signature only | — | — | — | — |
 | `GET /api/v1/stats/public` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `GET /api/v1/dashboard/stats` | ❌ | ❌ | ✅ | ✅ | ❌ |

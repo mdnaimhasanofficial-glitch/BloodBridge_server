@@ -109,6 +109,21 @@ const fundingLimiter = rateLimit({
 });
 app.post("/api/v1/funding/create-session", fundingLimiter);
 
+// Confirm reads Stripe's session state on redirect; 20 / 15 min per IP.
+const fundingConfirmLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (req, res) => {
+    res.status(429).json({
+      success: false,
+      message: "Too many requests. Please try again later.",
+    });
+  },
+});
+app.post("/api/v1/funding/confirm", fundingConfirmLimiter);
+
 // Stripe webhook must receive the RAW body for signature verification
 // (PAYMENT_STRIPE.md), so it is mounted before express.json().
 app.post(

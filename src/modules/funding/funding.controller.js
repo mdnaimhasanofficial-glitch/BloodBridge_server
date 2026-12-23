@@ -1,4 +1,5 @@
 import {
+  confirmFundingSession,
   createFundingSession,
   handleStripeWebhook,
   listFunding,
@@ -29,6 +30,24 @@ export const createSessionController = async (req, res, next) => {
     return res.status(201).json({
       success: true,
       message: "Funding session created successfully",
+      data,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** POST /api/v1/funding/confirm — verifies the Stripe Checkout session server-side. */
+export const confirmSessionController = async (req, res, next) => {
+  try {
+    const data = await confirmFundingSession(
+      req.user,
+      req.body.sessionId,
+      req.app.locals.stripe
+    );
+    return res.status(200).json({
+      success: true,
+      message: "Funding status checked successfully",
       data,
     });
   } catch (error) {
